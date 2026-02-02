@@ -116,6 +116,7 @@ void UGridMovementComponent::TeleportToPosition(FIntPoint NewPosition)
 
 	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Teleported to (%d,%d)"),
 		*GetOwner()->GetName(), NewPosition.X, NewPosition.Y);
+	
 }
 
 // ─── Tick (interpolation) ────────────────────────
