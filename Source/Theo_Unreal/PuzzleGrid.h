@@ -45,6 +45,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	FVector GridToWorld(FIntPoint GridPos) const;
 
+	/** 
+	 * Convertir une position grille en position monde (bas de la cellule).
+	 * Utilisé pour positionner les plateformes et éléments au sol.
+	 * @param GridPos - Coordonnées de la cellule
+	 * @param ZOffset - Décalage vertical supplémentaire (défaut 0)
+	 */
+	UFUNCTION(BlueprintPure, Category = "Grid")
+	FVector GridToWorldFloor(FIntPoint GridPos, float ZOffset = 0.0f) const;
+
 	/** Convertir une position monde en coordonnées grille (cellule la plus proche) */
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	FIntPoint WorldToGrid(FVector WorldPos) const;
@@ -79,6 +88,10 @@ public:
 	/** Convertir une direction en vecteur de déplacement sur la grille */
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	static FIntPoint DirectionToVector(EPuzzleAction Direction);
+
+	/** Obtenir la taille de cellule (pour les éléments qui ont besoin de connaître les dimensions) */
+	UFUNCTION(BlueprintPure, Category = "Grid")
+	float GetCellSize() const { return CellSize; }
 
 	// ─── Debug ───────────────────────────────────
 

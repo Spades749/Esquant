@@ -1,5 +1,6 @@
 // Portal.cpp
 // Esquant - Implémentation du portail de téléportation.
+// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
 // Utilise un guard (bIsTeleporting) pour éviter les boucles infinies de téléportation.
 
 #include "Portal.h"
@@ -26,6 +27,9 @@ APortal::APortal()
 void APortal::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Snap au runtime pour être sûr
+	SnapToGrid();
 
 	bIsActive = bStartActive;
 
@@ -58,6 +62,30 @@ void APortal::BeginPlay()
 		*GetName(), GridPosition.X, GridPosition.Y, bIsActive,
 		PairedPortal ? *PairedPortal->GetName() : TEXT("NONE"));
 }
+
+void APortal::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	// Auto-snap dans l'éditeur quand on modifie GridPosition
+	SnapToGrid();
+}
+
+#if WITH_EDITOR
+void APortal::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+
+	// Re-snap quand GridPosition ou Grid change dans l'éditeur
+	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(APortal, GridPosition) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(APortal, Grid) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(APortal, ZOffset))
+	{
+		SnapToGrid();
+	}
+}
+#endif
 
 // ─── API ─────────────────────────────────────────
 
@@ -161,15 +189,15 @@ void APortal::DeactivatePair()
 	}
 }
 
-void APortal::SnapToGrid(APuzzleGrid* Grid)
+void APortal::SnapToGrid()
 {
 	if (!Grid)
 	{
-		UE_LOG(LogPuzzle, Warning, TEXT("Portal [%s]: SnapToGrid called with null grid"), *GetName());
 		return;
 	}
 
-	const FVector WorldPos = Grid->GridToWorld(GridPosition);
+	// Positionner au SOL de la cellule (pas au centre)
+	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
 
@@ -180,20 +208,20 @@ FIntPoint APortal::GetDestinationPosition() const
 
 // ─── ITriggerableInterface ───────────────────────
 
-void APortal::OnTriggered_Implementation(bool bActivated, AActor* InInstigator)
+void APortal::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator)
 {
 	if (bActivated)
 	{
 		// Une plaque de pression active = réactiver la paire
 		ReactivatePair();
 		UE_LOG(LogPuzzle, Log, TEXT("Portal [%s]: Reactivated via trigger from [%s]"),
-			*GetName(), *GetNameSafe(InInstigator));
+			*GetName(), *GetNameSafe(TriggerInstigator));
 	}
 	else
 	{
 		// Désactivation optionnelle via plaque (si besoin dans un puzzle avancé)
 		DeactivatePair();
 		UE_LOG(LogPuzzle, Log, TEXT("Portal [%s]: Deactivated via trigger from [%s]"),
-			*GetName(), *GetNameSafe(InInstigator));
+			*GetName(), *GetNameSafe(TriggerInstigator));
 	}
 }

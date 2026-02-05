@@ -1,5 +1,6 @@
 // Bridge.cpp
 // Esquant - Implémentation du pont dynamique.
+// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
 // Modifie la walkability de la grille et sa propre visibilité selon l'état.
 
 #include "Bridge.h"
@@ -14,12 +15,19 @@ ABridge::ABridge()
 
 	BridgeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BridgeMesh"));
 	BridgeMesh->SetupAttachment(SceneRoot);
-	BridgeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	
+	// Collision activée par défaut (sera ajustée selon bIsActive)
+	BridgeMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	BridgeMesh->SetCollisionResponseToAllChannels(ECR_Block);
+	BridgeMesh->SetCollisionObjectType(ECC_WorldStatic);
 }
 
 void ABridge::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Snap au runtime pour être sûr
+	SnapToGrid();
 
 	// Appliquer l'état initial
 	bIsActive = bStartActive;
@@ -39,6 +47,30 @@ void ABridge::BeginPlay()
 		*GetName(), GridPosition.X, GridPosition.Y, 
 		static_cast<int32>(BridgeColor), bStartActive);
 }
+
+void ABridge::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	// Auto-snap dans l'éditeur quand on modifie GridPosition
+	SnapToGrid();
+}
+
+#if WITH_EDITOR
+void ABridge::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+
+	// Re-snap quand GridPosition ou Grid change dans l'éditeur
+	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, GridPosition) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, OwningGrid) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, ZOffset))
+	{
+		SnapToGrid();
+	}
+}
+#endif
 
 // ─── ITriggerableInterface ───────────────────────
 
@@ -135,15 +167,15 @@ void ABridge::ResetBridge()
 	UE_LOG(LogPuzzle, Log, TEXT("Bridge [%s]: RESET to StartActive=%d"), *GetName(), bStartActive);
 }
 
-void ABridge::SnapToGrid(APuzzleGrid* Grid)
+void ABridge::SnapToGrid()
 {
-	if (!Grid)
+	if (!OwningGrid)
 	{
-		UE_LOG(LogPuzzle, Warning, TEXT("Bridge [%s]: SnapToGrid called with null grid"), *GetName());
 		return;
 	}
 
-	const FVector WorldPos = Grid->GridToWorld(GridPosition);
+	// Positionner au SOL de la cellule (pas au centre)
+	const FVector WorldPos = OwningGrid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
 
@@ -168,7 +200,14 @@ void ABridge::UpdateVisuals()
 		// Rendre visible/invisible selon l'état
 		BridgeMesh->SetVisibility(bIsActive);
 		
-		// Optionnel : changer l'opacité au lieu de la visibilité complète
-		// Ceci est géré dans BP_OnActivated/BP_OnDeactivated pour plus de flexibilité
+		// Gérer les collisions physiques
+		if (bIsActive && bEnableCollisionWhenActive)
+		{
+			BridgeMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		}
+		else
+		{
+			BridgeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
 	}
 }

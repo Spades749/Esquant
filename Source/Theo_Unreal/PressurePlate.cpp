@@ -1,5 +1,6 @@
 // PressurePlate.cpp
 // Esquant - Implémentation de la plaque de pression.
+// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
 // Gère le comptage d'occupants pour le comportement "hold".
 
 #include "PressurePlate.h"
@@ -22,10 +23,37 @@ void APressurePlate::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// Snap au runtime pour être sûr
+	SnapToGrid();
+
 	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: Position=(%d,%d), Color=%d, StayActive=%d, Targets=%d"),
 		*GetName(), GridPosition.X, GridPosition.Y, 
 		static_cast<int32>(PlateColor), bStayActiveOnExit, TargetActors.Num());
 }
+
+void APressurePlate::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	// Auto-snap dans l'éditeur quand on modifie GridPosition
+	SnapToGrid();
+}
+
+#if WITH_EDITOR
+void APressurePlate::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+
+	// Re-snap quand GridPosition ou Grid change dans l'éditeur
+	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(APressurePlate, GridPosition) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(APressurePlate, Grid) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(APressurePlate, ZOffset))
+	{
+		SnapToGrid();
+	}
+}
+#endif
 
 void APressurePlate::Activate(AActor* Activator)
 {
@@ -85,20 +113,18 @@ void APressurePlate::ResetPlate()
 	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: RESET"), *GetName());
 }
 
-void APressurePlate::SnapToGrid(APuzzleGrid* Grid)
+void APressurePlate::SnapToGrid()
 {
 	if (!Grid)
 	{
-		UE_LOG(LogPuzzle, Warning, TEXT("PressurePlate [%s]: SnapToGrid called with null grid"), *GetName());
 		return;
 	}
 
-	const FVector WorldPos = Grid->GridToWorld(GridPosition);
+	// Positionner au SOL de la cellule (pas au centre)
+	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
 
-// CORRECTION: Renommé 'Instigator' en 'TriggerInstigator' pour éviter le conflit
-// avec le membre protégé AActor::Instigator
 void APressurePlate::TriggerTargets(bool bActivated, AActor* TriggerInstigator)
 {
 	for (AActor* Target : TargetActors)

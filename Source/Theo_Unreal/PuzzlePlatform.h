@@ -1,6 +1,7 @@
-// Platform.h
+// PuzzlePlatform.h
 // Esquant - Plateforme visuelle pour les cases walkable.
-// Actor simple avec un mesh, à placer sur les cases de la grille.
+// Auto-snap sur la grille via OnConstruction + BeginPlay.
+// Collision physique activée pour la gravité du joueur.
 
 #pragma once
 
@@ -20,13 +21,18 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
 
 public:
 	// ─── API ──────────────────────────────────────
 	
-	/** Snap la plateforme sur la grille */
+	/** Snap la plateforme sur la grille (au sol de la cellule) */
 	UFUNCTION(BlueprintCallable, Category = "Platform")
-	void SnapToGrid(APuzzleGrid* Grid);
+	void SnapToGrid();
 
 	/** Retourne la position grille */
 	UFUNCTION(BlueprintPure, Category = "Platform")
@@ -43,6 +49,19 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config")
+	/** Référence à la grille de puzzle (obligatoire pour le snap automatique) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config", meta = (DisplayPriority = 1))
+	TObjectPtr<APuzzleGrid> Grid;
+
+	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
+
+	/** Décalage vertical par rapport au sol de la cellule (en cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config")
+	float ZOffset = 0.0f;
+
+	/** Activer les collisions physiques (pour que le joueur marche dessus) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config")
+	bool bEnableCollision = true;
 };

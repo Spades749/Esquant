@@ -64,10 +64,24 @@ FVector APuzzleGrid::GridToWorld(FIntPoint GridPos) const
 	const FVector Origin = GetActorLocation();
 
 	// Grid X → World X, Grid Y → World Z (side-view)
+	// Retourne le CENTRE de la cellule
 	return FVector(
 		Origin.X + (static_cast<float>(GridPos.X) * CellSize) + (CellSize * 0.5f),
 		Origin.Y,
 		Origin.Z + (static_cast<float>(GridPos.Y) * CellSize) + (CellSize * 0.5f)
+	);
+}
+
+FVector APuzzleGrid::GridToWorldFloor(FIntPoint GridPos, float ZOffset) const
+{
+	const FVector Origin = GetActorLocation();
+
+	// Grid X → World X, Grid Y → World Z (side-view)
+	// Retourne le BAS de la cellule (Z = base de la cellule + offset)
+	return FVector(
+		Origin.X + (static_cast<float>(GridPos.X) * CellSize) + (CellSize * 0.5f),
+		Origin.Y,
+		Origin.Z + (static_cast<float>(GridPos.Y) * CellSize) + ZOffset
 	);
 }
 
@@ -199,5 +213,5 @@ void APuzzleGrid::DrawDebugGrid() const
 	// Draw grid origin marker
 	const FVector OriginPos = GetActorLocation();
 	DrawDebugSphere(World, OriginPos, 15.0f, 8, FColor::Yellow, false, Duration, 0, 3.0f);
-	DrawDebugString(World, OriginPos + FVector(0, -5, 30), TEXT("GRID ORIGIN"), nullptr, FColor::Yellow, Duration);
+	DrawDebugString(World, OriginPos + FVector(0, -5, 30), TEXT("GRID ORIGIN (0,0)"), nullptr, FColor::Yellow, Duration);
 }

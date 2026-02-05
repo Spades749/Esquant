@@ -1,5 +1,6 @@
 // Portal.h
 // Esquant - Portail de téléportation pour le puzzle.
+// Auto-snap sur la grille via OnConstruction + BeginPlay.
 // Bidirectionnel, usage unique : se désactive (la paire) après une téléportation.
 // Réactivable via une plaque de pression (implémente ITriggerableInterface).
 
@@ -24,19 +25,36 @@ class THEO_UNREAL_API APortal : public AActor, public ITriggerableInterface
 public:
 	APortal();
 
+protected:
+	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
+
+public:
 	// ─── Configuration ───────────────────────────
+
+	/** Référence à la grille de puzzle (obligatoire pour le snap automatique) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config", meta = (DisplayPriority = 1))
+	TObjectPtr<APuzzleGrid> Grid;
 
 	/** L'autre portail auquel celui-ci est connecté */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Portal|Config")
 	TObjectPtr<APortal> PairedPortal;
 
 	/** Position sur la grille de puzzle */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
 	/** Est-ce que le portail démarre actif */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config")
 	bool bStartActive = true;
+
+	/** Décalage vertical par rapport au sol de la cellule (en cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config")
+	float ZOffset = 0.0f;
 
 	// ─── Events ──────────────────────────────────
 
@@ -75,9 +93,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Portal")
 	void DeactivatePair();
 
-	/** Positionner l'acteur au centre de sa cellule sur la grille */
+	/** Snap le portail sur la grille (au sol de la cellule) */
 	UFUNCTION(BlueprintCallable, Category = "Portal")
-	void SnapToGrid(APuzzleGrid* Grid);
+	void SnapToGrid();
 
 	/** Obtenir la position de destination (position du portail jumelé) */
 	UFUNCTION(BlueprintPure, Category = "Portal")
@@ -89,11 +107,9 @@ public:
 
 	// ─── ITriggerableInterface ───────────────────
 
-	virtual void OnTriggered_Implementation(bool bActivated, AActor* Instigator) override;
+	virtual void OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator) override;
 
 protected:
-	virtual void BeginPlay() override;
-
 	// ─── Blueprint Feedback Hooks ────────────────
 
 	/** Appelé quand un acteur est téléporté (pour VFX, SFX) */
