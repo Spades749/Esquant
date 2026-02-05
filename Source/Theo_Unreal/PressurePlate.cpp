@@ -1,12 +1,10 @@
 // PressurePlate.cpp
 // Esquant - Implémentation de la plaque de pression.
-// Utilise un compteur d'occupants pour gérer le cas joueur + clone sur la même plaque.
+// Gère le comptage d'occupants pour le comportement "hold".
 
 #include "PressurePlate.h"
 #include "PuzzleGrid.h"
 #include "TriggerableInterface.h"
-
-// ─── Constructor ─────────────────────────────────
 
 APressurePlate::APressurePlate()
 {
@@ -17,66 +15,63 @@ APressurePlate::APressurePlate()
 
 	PlateMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlateMesh"));
 	PlateMesh->SetupAttachment(SceneRoot);
-
-	// Pas de collision physique : la détection est basée sur la grille
 	PlateMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
-
-// ─── Lifecycle ───────────────────────────────────
 
 void APressurePlate::BeginPlay()
 {
 	Super::BeginPlay();
 
-	UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Color=%d, Position=(%d,%d), Targets=%d"),
-		*GetName(), static_cast<int32>(PlateColor),
-		GridPosition.X, GridPosition.Y, TargetActors.Num());
+	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: Position=(%d,%d), Color=%d, StayActive=%d, Targets=%d"),
+		*GetName(), GridPosition.X, GridPosition.Y, 
+		static_cast<int32>(PlateColor), bStayActiveOnExit, TargetActors.Num());
 }
-
-// ─── API ─────────────────────────────────────────
 
 void APressurePlate::Activate(AActor* Activator)
 {
 	OccupantCount++;
 
-	// Déjà activée ? On incrémente juste le compteur
-	if (bIsActivated)
+	// Seulement activer si c'était désactivé
+	if (!bIsActivated)
 	{
-		UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Already active, occupant count now %d"),
-			*GetName(), OccupantCount);
-		return;
+		bIsActivated = true;
+		TriggerTargets(true, Activator);
+		OnPlateStateChanged.Broadcast(this, true);
+		BP_OnActivated();
+
+		UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): ACTIVATED by [%s]"),
+			*GetName(), GridPosition.X, GridPosition.Y, *GetNameSafe(Activator));
 	}
-
-	bIsActivated = true;
-
-	NotifyTargets(true, Activator);
-	OnStateChanged.Broadcast(this, true);
-	BP_OnActivated(Activator);
-
-	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] ACTIVATED at (%d,%d) by [%s]"),
-		*GetName(), GridPosition.X, GridPosition.Y, *GetNameSafe(Activator));
+	else
+	{
+		UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Occupant added (count=%d)"),
+			*GetName(), OccupantCount);
+	}
 }
 
 void APressurePlate::Deactivate()
 {
-	OccupantCount = FMath::Max(0, OccupantCount - 1);
-
-	// Il reste quelqu'un sur la plaque, ou mode "stay active"
-	if (OccupantCount > 0 || bStayActiveOnExit || !bIsActivated)
+	if (OccupantCount > 0)
 	{
-		UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Deactivate called, occupants=%d, stayActive=%d"),
-			*GetName(), OccupantCount, bStayActiveOnExit);
-		return;
+		OccupantCount--;
 	}
 
-	bIsActivated = false;
+	// Seulement désactiver si plus personne dessus ET pas en mode "stay active"
+	if (bIsActivated && OccupantCount <= 0 && !bStayActiveOnExit)
+	{
+		bIsActivated = false;
+		TriggerTargets(false, nullptr);
+		OnPlateStateChanged.Broadcast(this, false);
+		BP_OnDeactivated();
 
-	NotifyTargets(false, nullptr);
-	OnStateChanged.Broadcast(this, false);
-	BP_OnDeactivated();
-
-	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] DEACTIVATED at (%d,%d)"),
-		*GetName(), GridPosition.X, GridPosition.Y);
+		UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): DEACTIVATED"),
+			*GetName(), GridPosition.X, GridPosition.Y);
+	}
+	else
+	{
+		UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Occupant removed (count=%d, stayActive=%d)"),
+			*GetName(), OccupantCount, bStayActiveOnExit);
+	}
 }
 
 void APressurePlate::ResetPlate()
@@ -84,11 +79,10 @@ void APressurePlate::ResetPlate()
 	bIsActivated = false;
 	OccupantCount = 0;
 
-	NotifyTargets(false, nullptr);
-	OnStateChanged.Broadcast(this, false);
-	BP_OnDeactivated();
+	// Notifier les cibles qu'elles doivent se reset aussi
+	TriggerTargets(false, nullptr);
 
-	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] RESET"), *GetName());
+	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: RESET"), *GetName());
 }
 
 void APressurePlate::SnapToGrid(APuzzleGrid* Grid)
@@ -103,29 +97,25 @@ void APressurePlate::SnapToGrid(APuzzleGrid* Grid)
 	SetActorLocation(WorldPos);
 }
 
-// ─── Internal ────────────────────────────────────
-
-void APressurePlate::NotifyTargets(bool bActivated, AActor* InInstigator)
+// CORRECTION: Renommé 'Instigator' en 'TriggerInstigator' pour éviter le conflit
+// avec le membre protégé AActor::Instigator
+void APressurePlate::TriggerTargets(bool bActivated, AActor* TriggerInstigator)
 {
 	for (AActor* Target : TargetActors)
 	{
-		if (!IsValid(Target))
-		{
-			UE_LOG(LogPuzzle, Warning, TEXT("PressurePlate [%s]: Null or invalid target in TargetActors"),
-				*GetName());
-			continue;
-		}
+		if (!IsValid(Target)) continue;
 
-		// Vérifier que la cible implémente ITriggerableInterface
-		if (Target->GetClass()->ImplementsInterface(UTriggerableInterface::StaticClass()))
+		// Utiliser l'interface si implémentée
+		if (Target->Implements<UTriggerableInterface>())
 		{
-			// Update the call to use the new argument name
-			ITriggerableInterface::Execute_OnTriggered(Target, bActivated, InInstigator);
+			ITriggerableInterface::Execute_OnTriggered(Target, bActivated, TriggerInstigator ? TriggerInstigator : this);
+			
+			UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Triggered [%s] (activated=%d)"),
+				*GetName(), *Target->GetName(), bActivated);
 		}
 		else
 		{
-			UE_LOG(LogPuzzle, Warning,
-				TEXT("PressurePlate [%s]: Target [%s] does not implement ITriggerableInterface"),
+			UE_LOG(LogPuzzle, Warning, TEXT("PressurePlate [%s]: Target [%s] doesn't implement ITriggerableInterface"),
 				*GetName(), *Target->GetName());
 		}
 	}

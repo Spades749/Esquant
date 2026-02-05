@@ -5,15 +5,18 @@
 // 1. RequestPlayerMove() → enregistre l'action, bouge joueur + clone
 // 2. OnAnyMoveCompleted() × N → décremente PendingMoveCount
 // 3. PendingMoveCount == 0 → ProcessStepResult()
-// 4. ProcessStepResult() → portails, plaques, victoire, fin de round
+// 4. ProcessStepResult() → portails, plaques, ponts, victoire, fin de round
 
 #include "PuzzleRoomManager.h"
 #include "PuzzleGrid.h"
 #include "PressurePlate.h"
 #include "Portal.h"
+#include "Bridge.h"
 #include "RetroCoherenceClone.h"
 #include "RetroCoherenceComponent.h"
 #include "GridMovementComponent.h"
+#include "PuzzleCamera.h"
+#include "GameFramework/PlayerController.h"
 
 // ─── Constructor ─────────────────────────────────
 
@@ -37,10 +40,20 @@ void APuzzleRoomManager::BeginPlay()
 	{
 		UE_LOG(LogPuzzle, Warning, TEXT("PuzzleRoomManager [%s]: No CloneClass assigned. Clone spawning will fail."), *GetName());
 	}
+	if (!PuzzleCamera)
+	{
+		UE_LOG(LogPuzzle, Warning, TEXT("PuzzleRoomManager [%s]: No PuzzleCamera assigned. Camera transitions disabled."), *GetName());
+	}
+
+	// Connecter le callback de la caméra
+	if (PuzzleCamera)
+	{
+		PuzzleCamera->OnTransitionComplete.AddDynamic(this, &APuzzleRoomManager::OnCameraTransitionFinished);
+	}
 
 	UE_LOG(LogPuzzle, Log,
-		TEXT("PuzzleRoomManager [%s]: Ready. Grid=%s, Plates=%d, Portals=%d, MaxSteps=%d, Sanctuary=(%d,%d)"),
-		*GetName(), *GetNameSafe(Grid), PressurePlates.Num(), Portals.Num(),
+		TEXT("PuzzleRoomManager [%s]: Ready. Grid=%s, Plates=%d, Portals=%d, Bridges=%d, MaxSteps=%d, Sanctuary=(%d,%d)"),
+		*GetName(), *GetNameSafe(Grid), PressurePlates.Num(), Portals.Num(), Bridges.Num(),
 		MaxStepsPerRound, SanctuaryPosition.X, SanctuaryPosition.Y);
 }
 
@@ -76,12 +89,30 @@ void APuzzleRoomManager::StartPuzzle()
 		return;
 	}
 
+	// Démarrer la transition caméra si disponible
+	if (PuzzleCamera)
+	{
+		CurrentPhase = EPuzzlePhase::TransitioningIn;
+		StartCameraTransitionIn();
+	}
+	else
+	{
+		// Pas de caméra, démarrer directement
+		StartPuzzleImmediate();
+	}
+
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Puzzle START requested"));
+}
+
+void APuzzleRoomManager::StartPuzzleImmediate()
+{
 	CurrentRound = 0;
 	CurrentPhase = EPuzzlePhase::Playing;
 
 	StartNewRound();
+	BP_OnPuzzleStarted();
 
-	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Puzzle STARTED"));
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Puzzle STARTED (immediate)"));
 }
 
 void APuzzleRoomManager::ResetPuzzle()
@@ -117,6 +148,21 @@ void APuzzleRoomManager::ResetPuzzle()
 	BP_OnPuzzleReset();
 
 	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Puzzle RESET"));
+}
+
+void APuzzleRoomManager::ExitPuzzle()
+{
+	if (PuzzleCamera)
+	{
+		CurrentPhase = EPuzzlePhase::TransitioningOut;
+		StartCameraTransitionOut();
+	}
+	else
+	{
+		CurrentPhase = EPuzzlePhase::Idle;
+	}
+
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: EXIT puzzle requested"));
 }
 
 void APuzzleRoomManager::RequestPlayerMove(EPuzzleAction Direction)
@@ -331,29 +377,33 @@ void APuzzleRoomManager::UpdatePressurePlates()
 		CurrentPositions.Add(ActiveClone, ActiveClone->GridMovement->GetGridPosition());
 	}
 
-	// Pour chaque acteur, vérifier s'il a changé de case
-	for (auto& [Actor, CurrentPos] : CurrentPositions)
+	// Pour chaque plaque, vérifier si elle est occupée
+	for (APressurePlate* Plate : PressurePlates)
 	{
-		FIntPoint* PrevPosPtr = PreviousPositions.Find(Actor);
-		const FIntPoint PrevPos = PrevPosPtr ? *PrevPosPtr : FIntPoint(-1, -1);
+		if (!IsValid(Plate)) continue;
 
-		if (CurrentPos != PrevPos)
+		bool bIsOccupied = false;
+		AActor* Occupant = nullptr;
+
+		// Vérifier si un acteur est sur cette plaque
+		for (auto& [Actor, Position] : CurrentPositions)
 		{
-			// L'acteur a bougé : désactiver l'ancienne plaque, activer la nouvelle
-			if (PrevPosPtr)
+			if (Plate->IsAtPosition(Position))
 			{
-				APressurePlate* OldPlate = FindPlateAtPosition(PrevPos);
-				if (OldPlate)
-				{
-					OldPlate->Deactivate();
-				}
+				bIsOccupied = true;
+				Occupant = Actor;
+				break;
 			}
+		}
 
-			APressurePlate* NewPlate = FindPlateAtPosition(CurrentPos);
-			if (NewPlate)
-			{
-				NewPlate->Activate(Actor);
-			}
+		// Activer ou désactiver la plaque selon l'occupation
+		if (bIsOccupied && !Plate->IsActivated())
+		{
+			Plate->Activate(Occupant);
+		}
+		else if (!bIsOccupied && Plate->IsActivated() && !Plate->GetStayActiveOnExit())
+		{
+			Plate->Deactivate();
 		}
 	}
 
@@ -432,6 +482,46 @@ void APuzzleRoomManager::DestroyClone()
 	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Clone destroyed"));
 }
 
+// ─── Camera Management ───────────────────────────
+
+void APuzzleRoomManager::OnCameraTransitionFinished()
+{
+	if (CurrentPhase == EPuzzlePhase::TransitioningIn)
+	{
+		// Transition entrée terminée, démarrer le puzzle
+		StartPuzzleImmediate();
+		OnCameraTransitionComplete.Broadcast();
+	}
+	else if (CurrentPhase == EPuzzlePhase::TransitioningOut)
+	{
+		// Transition sortie terminée
+		CurrentPhase = EPuzzlePhase::Idle;
+		OnCameraTransitionComplete.Broadcast();
+	}
+}
+
+void APuzzleRoomManager::StartCameraTransitionIn()
+{
+	if (!PuzzleCamera) return;
+
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC)
+	{
+		PuzzleCamera->TransitionToThisCamera(PC, CameraTransitionDuration);
+	}
+}
+
+void APuzzleRoomManager::StartCameraTransitionOut()
+{
+	if (!PuzzleCamera) return;
+
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC)
+	{
+		PuzzleCamera->TransitionBackToPlayer(PC, CameraTransitionDuration);
+	}
+}
+
 // ─── Helpers ─────────────────────────────────────
 
 APortal* APuzzleRoomManager::FindActivePortalAtPosition(FIntPoint Position) const
@@ -469,12 +559,21 @@ void APuzzleRoomManager::ResetAllPuzzleElements()
 		}
 	}
 
-	// Réactiver tous les portails
+	// Réactiver tous les portails à leur état initial
 	for (APortal* Portal : Portals)
 	{
 		if (IsValid(Portal))
 		{
 			Portal->SetActive(Portal->bStartActive);
+		}
+	}
+
+	// Reset tous les ponts
+	for (ABridge* Bridge : Bridges)
+	{
+		if (IsValid(Bridge))
+		{
+			Bridge->ResetBridge();
 		}
 	}
 
