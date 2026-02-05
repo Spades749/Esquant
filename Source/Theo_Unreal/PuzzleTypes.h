@@ -43,6 +43,8 @@ enum class EPuzzlePhase : uint8
 	Idle       UMETA(DisplayName = "Idle"),
 	Playing    UMETA(DisplayName = "Playing"),
 	Replaying  UMETA(DisplayName = "Replaying"),
+	TransitioningIn UMETA(DisplayName = "TransitioningIn"),
+	TransitioningOut UMETA(DisplayName = "TransitioningOut"),
 	Completed  UMETA(DisplayName = "Completed")
 };
 

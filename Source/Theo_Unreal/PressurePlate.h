@@ -1,8 +1,6 @@
 // PressurePlate.h
-// Esquant - Plaque de pression pour le système de puzzle.
-// Activation basée sur la position grille (pas de physics overlap, plus déterministe).
-// Orange/Bleue = indicateur visuel uniquement, pas de différence gameplay.
-// Rouge = typiquement utilisée pour réactiver les portails.
+// Esquant - Plaque de pression avec support pour ponts et comportement "hold".
+// Peut cibler des portails ET des ponts via l'interface ITriggerableInterface.
 
 #pragma once
 
@@ -11,110 +9,117 @@
 #include "PuzzleTypes.h"
 #include "PressurePlate.generated.h"
 
-class APuzzleGrid;
+UENUM(BlueprintType)
+enum class EPlateColor : uint8
+{
+	Orange,
+	Blue,
+	Red,
+	Green
+};
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlateStateChanged, APressurePlate*, Plate, bool, bActivated);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPlateStateChanged, APressurePlate*, Plate, bool, bIsActivated);
 
-UCLASS(BlueprintType)
-class THEO_UNREAL_API APressurePlate : public AActor
+UCLASS()
+class APressurePlate : public AActor
 {
 	GENERATED_BODY()
 
 public:
 	APressurePlate();
 
-	// ─── Configuration ───────────────────────────
-
-	/** Couleur visuelle de la plaque (pas de différence gameplay entre Orange et Blue) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "PressurePlate|Config")
-	EPressurePlateColor PlateColor = EPressurePlateColor::Orange;
-
-	/** Position de la plaque sur la grille */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "PressurePlate|Config")
-	FIntPoint GridPosition = FIntPoint::ZeroValue;
-
-	/**
-	 * Acteurs cibles qui implémentent ITriggerableInterface.
-	 * Seront notifiés lors de l'activation/désactivation de la plaque.
-	 */
-	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "PressurePlate|Config")
-	TArray<TObjectPtr<AActor>> TargetActors;
-
-	/**
-	 * Si true, la plaque reste activée même quand le personnage quitte la case.
-	 * Utile pour certains puzzles où l'activation est définitive.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "PressurePlate|Config")
-	bool bStayActiveOnExit = false;
-
-	// ─── Events ──────────────────────────────────
-
-	/** Délégué broadcasted quand l'état de la plaque change */
-	UPROPERTY(BlueprintAssignable, Category = "PressurePlate|Events")
-	FOnPlateStateChanged OnStateChanged;
-
-	// ─── API ─────────────────────────────────────
-
-	/**
-	 * Activer la plaque. Appelé par le système de mouvement quand un personnage
-	 * (joueur ou clone) arrive sur la case correspondante.
-	 * @param Activator - L'acteur qui active la plaque
-	 */
-	UFUNCTION(BlueprintCallable, Category = "PressurePlate")
-	void Activate(AActor* Activator);
-
-	/**
-	 * Désactiver la plaque. Appelé quand le personnage quitte la case.
-	 * Ne fait rien si bStayActiveOnExit est true.
-	 */
-	UFUNCTION(BlueprintCallable, Category = "PressurePlate")
-	void Deactivate();
-
-	/** Forcer le reset de la plaque (ignore bStayActiveOnExit) */
-	UFUNCTION(BlueprintCallable, Category = "PressurePlate")
-	void ResetPlate();
-
-	/** Est-ce que la plaque est actuellement activée */
-	UFUNCTION(BlueprintPure, Category = "PressurePlate")
-	bool IsActivated() const { return bIsActivated; }
-
-	/** Positionner l'acteur au centre de sa cellule sur la grille */
-	UFUNCTION(BlueprintCallable, Category = "PressurePlate")
-	void SnapToGrid(APuzzleGrid* Grid);
-
-	/** Vérifier si une position grille correspond à cette plaque */
-	UFUNCTION(BlueprintPure, Category = "PressurePlate")
-	FORCEINLINE bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
-
 protected:
 	virtual void BeginPlay() override;
 
-	// ─── Blueprint Feedback Hooks ────────────────
-	// Implémentez ces events en Blueprint pour les effets visuels/audio.
+public:
+	// ─── API ──────────────────────────────────────
+	
+	/** Active la plaque (appelé quand un acteur marche dessus) */
+	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
+	void Activate(AActor* Activator);
 
-	UFUNCTION(BlueprintImplementableEvent, Category = "PressurePlate|Feedback")
-	void BP_OnActivated(AActor* Activator);
+	/** Désactive la plaque (appelé quand l'acteur quitte) */
+	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
+	void Deactivate();
 
-	UFUNCTION(BlueprintImplementableEvent, Category = "PressurePlate|Feedback")
+	/** Réinitialise la plaque à son état initial */
+	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
+	void ResetPlate();
+
+	/** Snap la plaque sur la grille */
+	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
+	void SnapToGrid(class APuzzleGrid* Grid);
+
+	// ─── Queries ──────────────────────────────────
+	
+	UFUNCTION(BlueprintPure, Category = "Pressure Plate")
+	bool IsActivated() const { return bIsActivated; }
+
+	UFUNCTION(BlueprintPure, Category = "Pressure Plate")
+	bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
+
+	UFUNCTION(BlueprintPure, Category = "Pressure Plate")
+	FIntPoint GetGridPosition() const { return GridPosition; }
+
+	UFUNCTION(BlueprintPure, Category = "Pressure Plate")
+	EPlateColor GetPlateColor() const { return PlateColor; }
+
+	UFUNCTION(BlueprintPure, Category = "Pressure Plate")
+	bool GetStayActiveOnExit() const { return bStayActiveOnExit; }
+
+	UFUNCTION(BlueprintPure, Category = "Pressure Plate")
+	int32 GetOccupantCount() const { return OccupantCount; }
+
+	// ─── Events ───────────────────────────────────
+	
+	UPROPERTY(BlueprintAssignable, Category = "Pressure Plate|Events")
+	FOnPlateStateChanged OnPlateStateChanged;
+
+protected:
+	// ─── Blueprint Events ─────────────────────────
+	
+	UFUNCTION(BlueprintImplementableEvent, Category = "Pressure Plate", meta = (DisplayName = "On Activated"))
+	void BP_OnActivated();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Pressure Plate", meta = (DisplayName = "On Deactivated"))
 	void BP_OnDeactivated();
 
-	// ─── Components ──────────────────────────────
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PressurePlate|Components")
+protected:
+	// ─── Components ───────────────────────────────
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> SceneRoot;
 
-	/** Mesh de la plaque - assignez un mesh et matériau dans le Blueprint enfant */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PressurePlate|Components")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> PlateMesh;
 
-private:
-	UPROPERTY(VisibleAnywhere, Category = "PressurePlate|State")
+	// ─── Config ───────────────────────────────────
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
+	EPlateColor PlateColor = EPlateColor::Orange;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
+	FIntPoint GridPosition = FIntPoint::ZeroValue;
+
+	/** Acteurs à déclencher quand la plaque est activée/désactivée (Portails, Ponts, etc.) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
+	TArray<TObjectPtr<AActor>> TargetActors;
+
+	/** Si true, la plaque reste active même après que l'acteur l'a quittée */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
+	bool bStayActiveOnExit = false;
+
+	// ─── State ────────────────────────────────────
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pressure Plate|State")
 	bool bIsActivated = false;
 
-	/** Compteur d'acteurs présents sur la plaque (joueur + clone possible) */
-	UPROPERTY(VisibleAnywhere, Category = "PressurePlate|State")
+	/** Nombre d'acteurs actuellement sur la plaque */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pressure Plate|State")
 	int32 OccupantCount = 0;
 
-	/** Notifier tous les acteurs cibles via ITriggerableInterface */
-	void NotifyTargets(bool bActivated, AActor* Instigator);
+private:
+	// CORRECTION: Renommé 'Instigator' en 'TriggerInstigator' pour éviter le conflit
+	// avec le membre protégé AActor::Instigator
+	void TriggerTargets(bool bActivated, AActor* TriggerInstigator);
 };
