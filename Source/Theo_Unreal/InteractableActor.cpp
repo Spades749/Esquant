@@ -15,6 +15,7 @@ AInteractableActor::AInteractableActor()
 // Called when the game starts or when spawned
 void AInteractableActor::BeginPlay()
 {	
+	Super::BeginPlay();
 }
 
 // Called every frame
