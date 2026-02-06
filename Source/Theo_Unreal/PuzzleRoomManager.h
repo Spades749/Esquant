@@ -2,8 +2,8 @@
 // Esquant - Orchestrateur du puzzle de rétro-cohérence.
 // 
 // Gameplay HSR-like :
-// - Pas de système de rounds
-// - Clone apparaît après X steps (configurable)
+// - Clone apparaît après X steps et rejoue les X premières actions UNE FOIS
+// - Joueur ET clone interagissent avec les éléments (portails, plaques)
 // - Mort par : collision avec clone OU spikes
 // - Reset complet du puzzle à la mort
 // - Victoire en atteignant le sanctuaire
@@ -22,6 +22,7 @@ class APortal;
 class ABridge;
 class ASpikes;
 class ASanctuary;
+class ALadder;
 class ARetroCoherenceClone;
 class URetroCoherenceComponent;
 class UGridMovementComponent;
@@ -149,7 +150,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
 	FIntPoint PlayerSpawnPosition = FIntPoint(0, 0);
 
-	/** Nombre de steps avant que le clone n'apparaisse */
+	/** Nombre de steps avant que le clone n'apparaisse (et nombre d'actions enregistrées) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config", meta = (ClampMin = "1"))
 	int32 StepsBeforeClone = 10;
 
@@ -168,17 +169,17 @@ private:
 	// ─── Step Processing ──────────────────────────────
 
 	UFUNCTION()
-	void OnAnyMoveCompleted(FIntPoint NewPosition, EPuzzleAction Action);
+	void OnPlayerMoveCompleted(FIntPoint NewPosition, EPuzzleAction Action);
 
 	UFUNCTION()
 	void OnPlayerGridPositionChanged(FIntPoint NewPosition);
 
 	void ProcessStepResult();
 
-	// ─── Element Checks ───────────────────────────────
+	// ─── Element Checks (pour un acteur donné) ────────
 
-	void CheckPortals();
-	void UpdatePressurePlates();
+	void CheckPortalsForActor(AActor* Actor, UGridMovementComponent* Movement);
+	void UpdatePressurePlatesForActor(AActor* Actor, FIntPoint CurrentPos, FIntPoint PreviousPos);
 	void CheckCloneCollision();
 	bool CheckWinCondition() const;
 
@@ -187,6 +188,7 @@ private:
 	void TrySpawnClone();
 	void SpawnClone();
 	void DestroyClone();
+	void MoveClone();
 
 	// ─── Camera Management ────────────────────────────
 
@@ -219,7 +221,7 @@ private:
 
 	EPuzzlePhase CurrentPhase = EPuzzlePhase::Idle;
 	int32 CurrentStep = 0;
-	int32 PendingMoveCount = 0;
+	int32 CloneStep = 0; // Step du clone (indépendant du joueur)
 
 	// Tracking des positions pour les plaques de pression
 	TMap<AActor*, FIntPoint> PreviousPositions;

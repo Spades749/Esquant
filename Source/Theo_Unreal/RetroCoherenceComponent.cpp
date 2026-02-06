@@ -14,16 +14,16 @@ void URetroCoherenceComponent::StartRecording(FIntPoint StartPosition)
 	Recording.StartPosition = StartPosition;
 	bIsRecording = true;
 
-	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Started recording at (%d,%d)"),
-		*GetOwner()->GetName(), StartPosition.X, StartPosition.Y);
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Started recording at (%d,%d), max=%d actions"),
+		*GetOwner()->GetName(), StartPosition.X, StartPosition.Y, MaxRecordedActions);
 }
 
 void URetroCoherenceComponent::StopRecording()
 {
 	bIsRecording = false;
 
-	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Stopped recording (%d actions)"),
-		*GetOwner()->GetName(), Recording.Actions.Num());
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Stopped recording (%d/%d actions)"),
+		*GetOwner()->GetName(), Recording.Actions.Num(), MaxRecordedActions);
 }
 
 void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint FromPosition, FIntPoint ToPosition)
@@ -35,11 +35,22 @@ void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint From
 		return;
 	}
 
+	// Ne pas enregistrer si on a atteint le max
+	if (Recording.Actions.Num() >= MaxRecordedActions)
+	{
+		UE_LOG(LogPuzzle, Verbose, TEXT("RetroCoherence [%s]: Max actions reached (%d), ignoring"),
+			*GetOwner()->GetName(), MaxRecordedActions);
+		return;
+	}
+
 	Recording.Actions.Add(FRecordedAction(Action, FromPosition, ToPosition));
 
-	UE_LOG(LogPuzzle, Verbose, TEXT("RetroCoherence [%s]: Recorded action %d: (%d,%d) -> (%d,%d)"),
-		*GetOwner()->GetName(), static_cast<int32>(Action),
-		FromPosition.X, FromPosition.Y, ToPosition.X, ToPosition.Y);
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Recorded action %d/%d: %d (%d,%d) -> (%d,%d)"),
+		*GetOwner()->GetName(), 
+		Recording.Actions.Num(), MaxRecordedActions,
+		static_cast<int32>(Action),
+		FromPosition.X, FromPosition.Y, 
+		ToPosition.X, ToPosition.Y);
 }
 
 void URetroCoherenceComponent::ClearRecording()
@@ -56,5 +67,14 @@ EPuzzleAction URetroCoherenceComponent::GetActionAtStep(int32 Step) const
 	{
 		return Recording.Actions[Step].Action;
 	}
-	return EPuzzleAction::Wait;
+	return EPuzzleAction::None; // Plus d'actions → ne fait rien
+}
+
+FIntPoint URetroCoherenceComponent::GetDestinationAtStep(int32 Step) const
+{
+	if (Recording.Actions.IsValidIndex(Step))
+	{
+		return Recording.Actions[Step].ToPosition;
+	}
+	return FIntPoint::ZeroValue;
 }

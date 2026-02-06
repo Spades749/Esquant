@@ -39,6 +39,15 @@ enum class EPuzzlePhase : uint8
 	Dead              UMETA(DisplayName = "Dead")
 };
 
+/** État du mouvement du joueur */
+UENUM(BlueprintType)
+enum class EPlayerMoveState : uint8
+{
+	Idle      UMETA(DisplayName = "Idle"),
+	Moving    UMETA(DisplayName = "Moving"),
+	Falling   UMETA(DisplayName = "Falling")
+};
+
 /** Type de plaque de pression */
 UENUM(BlueprintType)
 enum class EPlateType : uint8
@@ -50,7 +59,7 @@ enum class EPlateType : uint8
 	Hold       UMETA(DisplayName = "Hold (Orange/Blue)")
 };
 
-/** Couleur visuelle de la plaque (purement cosmétique maintenant) */
+/** Couleur visuelle de la plaque (purement cosmétique) */
 UENUM(BlueprintType)
 enum class EPlateColor : uint8
 {

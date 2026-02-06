@@ -1,7 +1,7 @@
 // PuzzleGrid.h
 // Esquant - Grille de puzzle pour le système de déplacement case par case.
-// Gère UNIQUEMENT la conversion coordonnées grille <-> monde.
-// Plus de WalkableCells : le joueur peut aller partout, il tombe s'il n'y a pas de plateforme.
+// Gère la conversion coordonnées grille <-> monde.
+// Gère les échelles pour le mouvement vertical.
 // Pour le side-view : Grid X = World X (horizontal), Grid Y = World Z (vertical).
 
 #pragma once
@@ -10,6 +10,8 @@
 #include "GameFramework/Actor.h"
 #include "PuzzleTypes.h"
 #include "PuzzleGrid.generated.h"
+
+class ALadder;
 
 UCLASS(BlueprintType)
 class THEO_UNREAL_API APuzzleGrid : public AActor
@@ -24,6 +26,10 @@ public:
 	/** Taille d'une cellule en unités monde (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grid|Config", meta = (ClampMin = "50.0"))
 	float CellSize = 200.0f;
+
+	/** Liste des échelles dans ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Config")
+	TArray<TObjectPtr<ALadder>> Ladders;
 
 	// ─── Utilitaires de grille ───────────────────
 
@@ -42,13 +48,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	FIntPoint WorldToGrid(FVector WorldPos) const;
 
-	/** 
-	 * Obtenir la cellule voisine dans une direction donnée.
-	 * Ne vérifie PAS la walkability - le joueur peut aller partout.
-	 */
-	UFUNCTION(BlueprintPure, Category = "Grid")
-	FIntPoint GetNeighbor(FIntPoint From, EPuzzleAction Direction) const;
-
 	/** Obtenir la taille de cellule */
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	float GetCellSize() const { return CellSize; }
@@ -56,6 +55,28 @@ public:
 	/** Convertir une direction en vecteur de déplacement sur la grille */
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	static FIntPoint DirectionToVector(EPuzzleAction Direction);
+
+	// ─── Échelles ────────────────────────────────
+
+	/** Vérifie s'il y a une échelle à cette position */
+	UFUNCTION(BlueprintPure, Category = "Grid|Ladder")
+	bool HasLadderAt(FIntPoint Position) const;
+
+	/** 
+	 * Calcule la destination finale pour un mouvement Up sur échelle.
+	 * Monte jusqu'à la dernière échelle de la colonne.
+	 * @return Position finale après avoir monté toutes les échelles
+	 */
+	UFUNCTION(BlueprintPure, Category = "Grid|Ladder")
+	FIntPoint GetLadderTopDestination(FIntPoint FromPosition) const;
+
+	/** 
+	 * Calcule la destination finale pour un mouvement Down sur échelle.
+	 * Descend jusqu'à la première échelle de la colonne.
+	 * @return Position finale après avoir descendu toutes les échelles
+	 */
+	UFUNCTION(BlueprintPure, Category = "Grid|Ladder")
+	FIntPoint GetLadderBottomDestination(FIntPoint FromPosition) const;
 
 	// ─── Debug ───────────────────────────────────
 

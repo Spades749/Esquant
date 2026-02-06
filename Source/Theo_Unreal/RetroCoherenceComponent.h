@@ -1,7 +1,7 @@
 // RetroCoherenceComponent.h
 // Esquant - Composant de rétro-cohérence.
-// Enregistre les actions du joueur pour les rejouer avec le clone.
-// Simplifié : pas de système de rounds, un seul enregistrement.
+// Enregistre les X premières actions du joueur.
+// Le clone rejoue ces actions UNE SEULE FOIS puis s'arrête.
 
 #pragma once
 
@@ -28,7 +28,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
 	void StopRecording();
 
-	/** Enregistrer une action */
+	/** 
+	 * Enregistrer une action.
+	 * Ne fait rien si on a déjà atteint le nombre max d'actions.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
 	void RecordAction(EPuzzleAction Action, FIntPoint FromPosition, FIntPoint ToPosition);
 
@@ -46,6 +49,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
 	bool IsRecording() const { return bIsRecording; }
 
+	/** A-t-on atteint le nombre max d'actions enregistrées ? */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
+	bool IsRecordingComplete() const { return Recording.Actions.Num() >= MaxRecordedActions; }
+
 	/** Obtenir l'enregistrement actuel */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
 	const FCloneRecording& GetRecording() const { return Recording; }
@@ -54,9 +61,26 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
 	EPuzzleAction GetActionAtStep(int32 Step) const;
 
+	/** Obtenir la destination pour un step donné */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
+	FIntPoint GetDestinationAtStep(int32 Step) const;
+
 	/** Obtenir le nombre d'actions enregistrées */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
 	int32 GetRecordedActionCount() const { return Recording.Actions.Num(); }
+
+	/** Obtenir le nombre max d'actions à enregistrer */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
+	int32 GetMaxRecordedActions() const { return MaxRecordedActions; }
+
+	/** Définir le nombre max d'actions à enregistrer */
+	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
+	void SetMaxRecordedActions(int32 NewMax) { MaxRecordedActions = FMath::Max(1, NewMax); }
+
+protected:
+	/** Nombre maximum d'actions à enregistrer */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RetroCoherence|Config", meta = (ClampMin = "1"))
+	int32 MaxRecordedActions = 10;
 
 private:
 	FCloneRecording Recording;

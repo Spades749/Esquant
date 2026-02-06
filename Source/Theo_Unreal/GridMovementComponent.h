@@ -1,7 +1,8 @@
 // GridMovementComponent.h
 // Esquant - Composant de déplacement sur grille.
 // Gère le mouvement case par case avec interpolation visuelle.
-// Synchronise la GridPosition avec la position physique (gravité).
+// Gère les échelles (Up/Down seulement sur échelle).
+// Gère l'état de chute (bloque les inputs pendant la chute).
 // S'attache au joueur ET au clone (réutilisable).
 
 #pragma once
@@ -15,6 +16,8 @@ class APuzzleGrid;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGridMoveCompleted, FIntPoint, NewPosition, EPuzzleAction, Action);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnGridPositionChanged, FIntPoint, NewPosition);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMoveStateChanged, EPlayerMoveState, NewState);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnLanded);
 
 UCLASS(ClassGroup = (Puzzle), meta = (BlueprintSpawnableComponent))
 class THEO_UNREAL_API UGridMovementComponent : public UActorComponent
@@ -34,9 +37,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Config")
 	TObjectPtr<UCurveFloat> MoveCurve;
 
-	/** Si true, synchronise automatiquement la GridPosition avec la position physique (pour la gravité) */
+	/** Si true, détecte automatiquement la chute via collision */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Config")
-	bool bSyncWithPhysics = true;
+	bool bDetectFalling = true;
+
+	/** Si true, ce composant est pour un clone (pas de détection de chute automatique) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Config")
+	bool bIsClone = false;
 
 	// ─── Events ──────────────────────────────────
 
@@ -47,6 +54,14 @@ public:
 	/** Broadcasted quand la position grille change (y compris par gravité) */
 	UPROPERTY(BlueprintAssignable, Category = "GridMovement|Events")
 	FOnGridPositionChanged OnGridPositionChanged;
+
+	/** Broadcasted quand l'état de mouvement change */
+	UPROPERTY(BlueprintAssignable, Category = "GridMovement|Events")
+	FOnMoveStateChanged OnMoveStateChanged;
+
+	/** Broadcasted quand le joueur atterrit après une chute */
+	UPROPERTY(BlueprintAssignable, Category = "GridMovement|Events")
+	FOnLanded OnLanded;
 
 	// ─── API ─────────────────────────────────────
 
@@ -59,8 +74,10 @@ public:
 
 	/**
 	 * Tenter un déplacement dans une direction.
-	 * Le mouvement est TOUJOURS autorisé (pas de WalkableCells).
-	 * @return true si le mouvement a démarré, false si déjà en mouvement
+	 * - Left/Right : toujours autorisé
+	 * - Up/Down : seulement sur échelle
+	 * - Bloqué si en chute
+	 * @return true si le mouvement a démarré, false sinon
 	 */
 	UFUNCTION(BlueprintCallable, Category = "GridMovement")
 	bool MoveInDirection(EPuzzleAction Direction);
@@ -73,15 +90,38 @@ public:
 	void TeleportToPosition(FIntPoint NewPosition);
 
 	/**
+	 * Notifier que le joueur est en train de tomber (appelé par le système de physique).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "GridMovement")
+	void NotifyStartFalling();
+
+	/**
+	 * Notifier que le joueur a atterri (collision détectée).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "GridMovement")
+	void NotifyLanded();
+
+	/**
 	 * Forcer la mise à jour de la GridPosition depuis la position monde actuelle.
-	 * Appelé automatiquement si bSyncWithPhysics est true.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "GridMovement")
 	void SyncGridPositionFromWorld();
 
 	/** L'acteur est-il en train de se déplacer (interpolation en cours) ? */
 	UFUNCTION(BlueprintPure, Category = "GridMovement")
-	bool IsMoving() const { return bIsMoving; }
+	bool IsMoving() const { return MoveState == EPlayerMoveState::Moving; }
+
+	/** L'acteur est-il en train de tomber ? */
+	UFUNCTION(BlueprintPure, Category = "GridMovement")
+	bool IsFalling() const { return MoveState == EPlayerMoveState::Falling; }
+
+	/** Peut-on accepter un input de mouvement ? */
+	UFUNCTION(BlueprintPure, Category = "GridMovement")
+	bool CanAcceptInput() const { return MoveState == EPlayerMoveState::Idle; }
+
+	/** État actuel du mouvement */
+	UFUNCTION(BlueprintPure, Category = "GridMovement")
+	EPlayerMoveState GetMoveState() const { return MoveState; }
 
 	/** Position actuelle sur la grille */
 	UFUNCTION(BlueprintPure, Category = "GridMovement")
@@ -104,8 +144,10 @@ private:
 
 	FIntPoint CurrentGridPosition = FIntPoint::ZeroValue;
 
+	// ─── State ───────────────────────────────────
+	EPlayerMoveState MoveState = EPlayerMoveState::Idle;
+
 	// ─── Interpolation state ─────────────────────
-	bool bIsMoving = false;
 	FVector MoveStartLocation = FVector::ZeroVector;
 	FVector MoveEndLocation = FVector::ZeroVector;
 	float MoveAlpha = 0.0f;
@@ -114,6 +156,15 @@ private:
 	/** Terminer le mouvement en cours */
 	void FinishMove();
 
+	/** Changer l'état de mouvement */
+	void SetMoveState(EPlayerMoveState NewState);
+
 	/** Mettre à jour la position grille et notifier si changement */
 	void SetGridPosition(FIntPoint NewPosition);
+
+	/** Vérifie si un mouvement vertical est valide (échelle) */
+	bool CanMoveVertically(FIntPoint FromPosition, EPuzzleAction Direction) const;
+
+	/** Calcule la destination pour un mouvement */
+	FIntPoint CalculateDestination(FIntPoint FromPosition, EPuzzleAction Direction) const;
 };

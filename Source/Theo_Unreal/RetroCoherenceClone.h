@@ -1,6 +1,7 @@
 // RetroCoherenceClone.h
 // Esquant - Clone de rétro-cohérence.
-// Rejoue les actions enregistrées du joueur.
+// Rejoue les actions enregistrées du joueur UNE SEULE FOIS.
+// Après avoir rejoué toutes ses actions, le clone s'arrête.
 
 #pragma once
 
@@ -11,6 +12,8 @@
 
 class APuzzleGrid;
 class UGridMovementComponent;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCloneFinishedActions);
 
 UCLASS()
 class THEO_UNREAL_API ARetroCoherenceClone : public AActor
@@ -26,17 +29,43 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence Clone")
 	void InitializeClone(APuzzleGrid* InGrid, FIntPoint StartPosition);
 
-	/** Exécuter une action (appelé par le PuzzleRoomManager) */
+	/** 
+	 * Exécuter la prochaine action enregistrée.
+	 * @return true si une action a été exécutée, false si plus d'actions
+	 */
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence Clone")
-	bool ExecuteAction(EPuzzleAction Action);
+	bool ExecuteNextAction();
+
+	/** 
+	 * Exécuter une action spécifique (utilisé pour synchroniser avec le joueur).
+	 * @param Action L'action à exécuter
+	 * @param Destination La position cible
+	 * @return true si l'action a été exécutée
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RetroCoherence Clone")
+	bool ExecuteAction(EPuzzleAction Action, FIntPoint Destination);
 
 	/** Le clone est-il en mouvement ? */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence Clone")
 	bool IsMoving() const;
 
+	/** Le clone a-t-il fini toutes ses actions ? */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence Clone")
+	bool HasFinishedAllActions() const { return bHasFinishedActions; }
+
 	/** Position actuelle sur la grille */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence Clone")
 	FIntPoint GetGridPosition() const;
+
+	/** Index de l'action actuelle */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence Clone")
+	int32 GetCurrentActionIndex() const { return CurrentActionIndex; }
+
+	// ─── Events ──────────────────────────────────
+
+	/** Broadcasted quand le clone a fini toutes ses actions */
+	UPROPERTY(BlueprintAssignable, Category = "RetroCoherence Clone|Events")
+	FOnCloneFinishedActions OnFinishedActions;
 
 	// ─── Components (public pour accès depuis Manager) ───
 
@@ -54,6 +83,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "RetroCoherence Clone", meta = (DisplayName = "On Action Executed"))
 	void BP_OnActionExecuted(EPuzzleAction Action);
 
+	UFUNCTION(BlueprintImplementableEvent, Category = "RetroCoherence Clone", meta = (DisplayName = "On Finished All Actions"))
+	void BP_OnFinishedAllActions();
+
 protected:
 	// ─── Components ──────────────────────────────
 
@@ -62,4 +94,11 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> CloneMesh;
+
+private:
+	/** Index de la prochaine action à exécuter */
+	int32 CurrentActionIndex = 0;
+
+	/** Le clone a-t-il fini toutes ses actions ? */
+	bool bHasFinishedActions = false;
 };

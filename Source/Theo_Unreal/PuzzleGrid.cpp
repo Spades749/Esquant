@@ -1,9 +1,9 @@
 // PuzzleGrid.cpp
 // Esquant - Implémentation de la grille de puzzle.
 // Mapping : Grid X → World X (horizontal), Grid Y → World Z (vertical, side-view).
-// Plus de WalkableCells - le mouvement est libre.
 
 #include "PuzzleGrid.h"
+#include "Ladder.h"
 #include "DrawDebugHelpers.h"
 
 // ─── Static data ─────────────────────────────────
@@ -36,7 +36,8 @@ void APuzzleGrid::BeginPlay()
 		DrawDebugGrid();
 	}
 
-	UE_LOG(LogPuzzle, Log, TEXT("PuzzleGrid [%s]: Ready (CellSize=%.0f)"), *GetName(), CellSize);
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleGrid [%s]: Ready (CellSize=%.0f, Ladders=%d)"), 
+		*GetName(), CellSize, Ladders.Num());
 }
 
 void APuzzleGrid::OnConstruction(const FTransform& Transform)
@@ -83,26 +84,68 @@ FIntPoint APuzzleGrid::WorldToGrid(FVector WorldPos) const
 	);
 }
 
-FIntPoint APuzzleGrid::GetNeighbor(FIntPoint From, EPuzzleAction Direction) const
-{
-	const FIntPoint DirVec = DirectionToVector(Direction);
-
-	// Non-movement actions return same position
-	if (DirVec == FIntPoint::ZeroValue)
-	{
-		return From;
-	}
-
-	// Pas de vérification de walkability - le joueur peut aller partout
-	return From + DirVec;
-}
-
 // ─── Static Helpers ──────────────────────────────
 
 FIntPoint APuzzleGrid::DirectionToVector(EPuzzleAction Direction)
 {
 	const FIntPoint* Found = DirectionVectors.Find(Direction);
 	return Found ? *Found : FIntPoint::ZeroValue;
+}
+
+// ─── Ladders ─────────────────────────────────────
+
+bool APuzzleGrid::HasLadderAt(FIntPoint Position) const
+{
+	for (const ALadder* Ladder : Ladders)
+	{
+		if (IsValid(Ladder) && Ladder->IsAtPosition(Position))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FIntPoint APuzzleGrid::GetLadderTopDestination(FIntPoint FromPosition) const
+{
+	// Monter jusqu'à la dernière échelle de la colonne
+	FIntPoint Current = FromPosition;
+	
+	while (true)
+	{
+		FIntPoint Next = Current + FIntPoint(0, 1); // Une case au-dessus
+		if (HasLadderAt(Next))
+		{
+			Current = Next;
+		}
+		else
+		{
+			break;
+		}
+	}
+	
+	return Current;
+}
+
+FIntPoint APuzzleGrid::GetLadderBottomDestination(FIntPoint FromPosition) const
+{
+	// Descendre jusqu'à la première échelle de la colonne
+	FIntPoint Current = FromPosition;
+	
+	while (true)
+	{
+		FIntPoint Next = Current + FIntPoint(0, -1); // Une case en-dessous
+		if (HasLadderAt(Next))
+		{
+			Current = Next;
+		}
+		else
+		{
+			break;
+		}
+	}
+	
+	return Current;
 }
 
 // ─── Debug Drawing ───────────────────────────────
@@ -122,11 +165,14 @@ void APuzzleGrid::DrawDebugGrid() const
 			const FIntPoint Pos(X, Y);
 			const FVector Center = GridToWorld(Pos);
 
+			// Couleur selon si échelle ou non
+			const FColor CellColor = HasLadderAt(Pos) ? FColor::Yellow : FColor::Cyan;
+
 			// Draw cell outline
 			DrawDebugBox(
 				World, Center,
 				FVector(HalfCell, 2.0f, HalfCell),
-				FColor::Cyan, false, Duration, 0, 1.0f
+				CellColor, false, Duration, 0, 1.0f
 			);
 
 			// Draw coordinates text

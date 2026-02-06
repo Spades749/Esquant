@@ -1,14 +1,17 @@
 // Spikes.h
 // Esquant - Zone de mort (pics) qui tue le joueur et reset le puzzle.
 // Placé en dessous du puzzle pour punir les chutes.
+// Utilise un BoxComponent avec Overlap sur le channel Pawn.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "PuzzleTypes.h"
 #include "Spikes.generated.h"
 
 class APuzzleGrid;
+class UBoxComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnActorKilled, ASpikes*, Spikes, AActor*, Victim);
 
@@ -30,10 +33,6 @@ protected:
 
 public:
 	// ─── API ──────────────────────────────────────
-
-	/** Appelé quand un acteur entre dans la zone de mort */
-	UFUNCTION(BlueprintCallable, Category = "Spikes")
-	void OnActorEnterKillZone(AActor* Actor);
 
 	/** Snap les spikes sur la grille */
 	UFUNCTION(BlueprintCallable, Category = "Spikes")
@@ -70,7 +69,7 @@ protected:
 
 	/** Box de détection pour la zone de mort */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<class UBoxComponent> KillZone;
+	TObjectPtr<UBoxComponent> KillZone;
 
 	// ─── Config ───────────────────────────────────
 
@@ -86,7 +85,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spikes|Config")
 	float ZOffset = 0.0f;
 
-	/** Tag des acteurs qui peuvent être tués (vide = tous) */
+	/** Tag des acteurs qui peuvent être tués (vide = tous les Pawns) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spikes|Config")
 	FName KillableTag = NAME_None;
 
@@ -94,4 +93,6 @@ private:
 	UFUNCTION()
 	void OnKillZoneBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+
+	void TryKillActor(AActor* Actor);
 };

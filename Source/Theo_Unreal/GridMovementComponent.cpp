@@ -1,6 +1,6 @@
 // GridMovementComponent.cpp
 // Esquant - Déplacement sur grille avec interpolation.
-// Synchronise la GridPosition avec la position physique pour gérer la gravité.
+// Gère les échelles et l'état de chute.
 
 #include "GridMovementComponent.h"
 #include "PuzzleGrid.h"
@@ -10,7 +10,6 @@
 UGridMovementComponent::UGridMovementComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
-	// Tick activé pour la synchronisation physique
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 }
 
@@ -32,7 +31,7 @@ void UGridMovementComponent::Initialize(APuzzleGrid* InGrid, FIntPoint StartPosi
 	const FVector WorldPos = Grid->GridToWorld(StartPosition);
 	GetOwner()->SetActorLocation(WorldPos);
 
-	bIsMoving = false;
+	SetMoveState(EPlayerMoveState::Idle);
 	MoveAlpha = 0.0f;
 
 	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Initialized at (%d,%d)"),
@@ -41,10 +40,11 @@ void UGridMovementComponent::Initialize(APuzzleGrid* InGrid, FIntPoint StartPosi
 
 bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 {
-	if (bIsMoving)
+	// Bloquer si pas Idle
+	if (MoveState != EPlayerMoveState::Idle)
 	{
-		UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: MoveInDirection rejected - already moving"),
-			*GetOwner()->GetName());
+		UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: MoveInDirection rejected - state=%d"),
+			*GetOwner()->GetName(), static_cast<int32>(MoveState));
 		return false;
 	}
 
@@ -58,32 +58,30 @@ bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 	// Actions non-directionnelles (Wait, None, Teleport) → pas de mouvement physique
 	if (Direction == EPuzzleAction::Wait || Direction == EPuzzleAction::None)
 	{
-		// On fire quand même OnMoveCompleted pour que le manager sache que le "tour" est fini
 		OnMoveCompleted.Broadcast(CurrentGridPosition, Direction);
 		return true;
 	}
 
-	// Calculer la destination - PAS de vérification de walkability
-	const FIntPoint TargetPos = Grid->GetNeighbor(CurrentGridPosition, Direction);
+	// Vérifier si mouvement vertical est autorisé (échelle requise)
+	if ((Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown) && 
+		!CanMoveVertically(CurrentGridPosition, Direction))
+	{
+		UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: Vertical move rejected - no ladder at (%d,%d)"),
+			*GetOwner()->GetName(), CurrentGridPosition.X, CurrentGridPosition.Y);
+		// On ne fait rien, le mouvement est simplement ignoré
+		return false;
+	}
+
+	// Calculer la destination
+	const FIntPoint TargetPos = CalculateDestination(CurrentGridPosition, Direction);
 
 	// ─── Démarrer l'interpolation ────────────────
 	CurrentMoveAction = Direction;
 	MoveStartLocation = GetOwner()->GetActorLocation();
 	MoveEndLocation = Grid->GridToWorld(TargetPos);
-	
-	// Garder la même hauteur Y pour le mouvement horizontal
-	// La gravité s'occupera de faire tomber le personnage après
-	MoveEndLocation.Z = MoveStartLocation.Z;
-	if (Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown)
-	{
-		// Pour les mouvements verticaux, on utilise la hauteur de la grille
-		MoveEndLocation.Z = Grid->GridToWorld(TargetPos).Z;
-	}
-	
 	MoveAlpha = 0.0f;
-	bIsMoving = true;
 
-	// Mettre à jour la position logique immédiatement
+	SetMoveState(EPlayerMoveState::Moving);
 	SetGridPosition(TargetPos);
 
 	UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: Moving to (%d,%d)"),
@@ -102,9 +100,9 @@ void UGridMovementComponent::TeleportToPosition(FIntPoint NewPosition)
 	}
 
 	// Annuler tout mouvement en cours
-	if (bIsMoving)
+	if (MoveState == EPlayerMoveState::Moving)
 	{
-		bIsMoving = false;
+		SetMoveState(EPlayerMoveState::Idle);
 	}
 
 	SetGridPosition(NewPosition);
@@ -113,6 +111,34 @@ void UGridMovementComponent::TeleportToPosition(FIntPoint NewPosition)
 
 	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Teleported to (%d,%d)"),
 		*GetOwner()->GetName(), NewPosition.X, NewPosition.Y);
+}
+
+void UGridMovementComponent::NotifyStartFalling()
+{
+	if (MoveState == EPlayerMoveState::Falling)
+	{
+		return; // Déjà en chute
+	}
+
+	SetMoveState(EPlayerMoveState::Falling);
+	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Started FALLING"), *GetOwner()->GetName());
+}
+
+void UGridMovementComponent::NotifyLanded()
+{
+	if (MoveState != EPlayerMoveState::Falling)
+	{
+		return;
+	}
+
+	// Synchroniser la position grille avec la position physique
+	SyncGridPositionFromWorld();
+
+	SetMoveState(EPlayerMoveState::Idle);
+	OnLanded.Broadcast();
+
+	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: LANDED at (%d,%d)"),
+		*GetOwner()->GetName(), CurrentGridPosition.X, CurrentGridPosition.Y);
 }
 
 void UGridMovementComponent::SyncGridPositionFromWorld()
@@ -142,19 +168,60 @@ void UGridMovementComponent::SetGridPosition(FIntPoint NewPosition)
 	}
 }
 
+void UGridMovementComponent::SetMoveState(EPlayerMoveState NewState)
+{
+	if (NewState != MoveState)
+	{
+		MoveState = NewState;
+		OnMoveStateChanged.Broadcast(MoveState);
+	}
+}
+
+bool UGridMovementComponent::CanMoveVertically(FIntPoint FromPosition, EPuzzleAction Direction) const
+{
+	if (!Grid) return false;
+
+	// Doit être sur une échelle pour monter/descendre
+	return Grid->HasLadderAt(FromPosition);
+}
+
+FIntPoint UGridMovementComponent::CalculateDestination(FIntPoint FromPosition, EPuzzleAction Direction) const
+{
+	if (!Grid) return FromPosition;
+
+	// Mouvement horizontal : une seule case
+	if (Direction == EPuzzleAction::MoveLeft || Direction == EPuzzleAction::MoveRight)
+	{
+		return FromPosition + APuzzleGrid::DirectionToVector(Direction);
+	}
+
+	// Mouvement vertical sur échelle : monte/descend toute la colonne
+	if (Direction == EPuzzleAction::MoveUp)
+	{
+		return Grid->GetLadderTopDestination(FromPosition);
+	}
+	else if (Direction == EPuzzleAction::MoveDown)
+	{
+		return Grid->GetLadderBottomDestination(FromPosition);
+	}
+
+	return FromPosition;
+}
+
 // ─── Tick ────────────────────────────────────────
 
 void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// Synchroniser avec la physique quand on ne bouge pas volontairement
-	if (!bIsMoving && bSyncWithPhysics && Grid)
+	// Synchroniser pendant la chute (pour les clones aussi)
+	if (MoveState == EPlayerMoveState::Falling && !bIsClone)
 	{
 		SyncGridPositionFromWorld();
 	}
 
-	if (!bIsMoving) return;
+	// Gérer l'interpolation du mouvement
+	if (MoveState != EPlayerMoveState::Moving) return;
 
 	// Avancer l'alpha
 	MoveAlpha += DeltaTime / FMath::Max(MoveTime, 0.01f);
@@ -188,8 +255,8 @@ void UGridMovementComponent::FinishMove()
 	// Snap à la position finale (éviter les erreurs de floating point)
 	GetOwner()->SetActorLocation(MoveEndLocation);
 
-	bIsMoving = false;
 	MoveAlpha = 0.0f;
+	SetMoveState(EPlayerMoveState::Idle);
 
 	const EPuzzleAction CompletedAction = CurrentMoveAction;
 	CurrentMoveAction = EPuzzleAction::None;
