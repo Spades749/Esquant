@@ -1,7 +1,7 @@
 // Bridge.h
 // Esquant - Pont dynamique qui peut être activé/désactivé.
 // Auto-snap sur la grille via OnConstruction + BeginPlay.
-// Quand désactivé, la case devient non-walkable et le mesh devient invisible/transparent.
+// Quand désactivé : invisible et pas de collision (le joueur tombe).
 
 #pragma once
 
@@ -44,11 +44,11 @@ public:
 
 	// ─── API ──────────────────────────────────────
 	
-	/** Active le pont (walkable + visible) */
+	/** Active le pont (visible + collision) */
 	UFUNCTION(BlueprintCallable, Category = "Bridge")
 	void ActivateBridge();
 
-	/** Désactive le pont (non-walkable + invisible/transparent) */
+	/** Désactive le pont (invisible + pas de collision) */
 	UFUNCTION(BlueprintCallable, Category = "Bridge")
 	void DeactivateBridge();
 
@@ -60,7 +60,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Bridge")
 	void ResetBridge();
 
-	/** Snap le pont sur la grille (au sol de la cellule) */
+	/** Snap le pont sur la grille */
 	UFUNCTION(BlueprintCallable, Category = "Bridge")
 	void SnapToGrid();
 
@@ -98,28 +98,24 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 
-	/** Référence à la grille de puzzle (obligatoire pour le snap ET la walkability) */
+	/** Référence à la grille de puzzle (OBLIGATOIRE) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bridge|Config", meta = (DisplayPriority = 1))
-	TObjectPtr<APuzzleGrid> OwningGrid;
+	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner. */
+	/** Position sur la grille (X, Y) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bridge|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bridge|Config")
 	EBridgeColor BridgeColor = EBridgeColor::Orange;
 
-	/** Si true, le pont est walkable au départ */
+	/** Si true, le pont est actif (visible + collision) au départ */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bridge|Config")
 	bool bStartActive = true;
 
-	/** Décalage vertical par rapport au sol de la cellule (en cm) */
+	/** Décalage vertical */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bridge|Config")
 	float ZOffset = 0.0f;
-
-	/** Activer les collisions physiques quand le pont est actif */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bridge|Config")
-	bool bEnableCollisionWhenActive = true;
 
 	// ─── State ────────────────────────────────────
 	
@@ -127,6 +123,5 @@ protected:
 	bool bIsActive = true;
 
 private:
-	void UpdateGridWalkability();
 	void UpdateVisuals();
 };

@@ -1,5 +1,5 @@
 // PuzzlePlatform.h
-// Esquant - Plateforme visuelle pour les cases walkable.
+// Esquant - Plateforme visuelle pour le puzzle.
 // Auto-snap sur la grille via OnConstruction + BeginPlay.
 // Collision physique activée pour la gravité du joueur.
 
@@ -49,11 +49,11 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 	
-	/** Référence à la grille de puzzle (obligatoire pour le snap automatique) */
+	/** Référence à la grille de puzzle (OBLIGATOIRE pour le snap) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner. */
+	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner automatiquement. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 

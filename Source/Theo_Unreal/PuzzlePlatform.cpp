@@ -103,7 +103,7 @@ void APuzzlePlatform::SnapToGrid()
 {
 	if (!Grid)
 	{
-		// Pas de warning dans l'éditeur, juste silencieux
+		// Pas de warning - c'est normal si Grid n'est pas encore assigné
 		return;
 	}
 

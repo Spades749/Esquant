@@ -1,7 +1,5 @@
 // RetroCoherenceClone.cpp
-// Esquant - Le clone du joueur passé.
-// Délègue le mouvement au GridMovementComponent.
-// Le PuzzleRoomManager l'alimente action par action.
+// Esquant - Implémentation du clone de rétro-cohérence.
 
 #include "RetroCoherenceClone.h"
 #include "GridMovementComponent.h"
@@ -19,41 +17,54 @@ ARetroCoherenceClone::ARetroCoherenceClone()
 	CloneMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	GridMovement = CreateDefaultSubobject<UGridMovementComponent>(TEXT("GridMovement"));
+	// Le clone ne se synchronise pas avec la physique (il suit son enregistrement)
+	GridMovement->bSyncWithPhysics = false;
 }
 
 void ARetroCoherenceClone::BeginPlay()
 {
 	Super::BeginPlay();
-	BP_OnCloneSpawned();
 }
 
-void ARetroCoherenceClone::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void ARetroCoherenceClone::InitializeClone(APuzzleGrid* InGrid, FIntPoint StartPosition)
 {
-	BP_OnCloneDespawned();
-	Super::EndPlay(EndPlayReason);
-}
-
-void ARetroCoherenceClone::InitializeClone(APuzzleGrid* Grid, FIntPoint StartPosition)
-{
-	if (!Grid)
+	if (!InGrid)
 	{
-		UE_LOG(LogPuzzle, Error, TEXT("Clone [%s]: InitializeClone with null grid"), *GetName());
+		UE_LOG(LogPuzzle, Error, TEXT("RetroCoherenceClone [%s]: InitializeClone called with null grid"),
+			*GetName());
 		return;
 	}
 
-	GridMovement->Initialize(Grid, StartPosition);
+	GridMovement->Initialize(InGrid, StartPosition);
+	BP_OnInitialized();
 
-	UE_LOG(LogPuzzle, Log, TEXT("Clone [%s]: Initialized at (%d,%d)"),
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherenceClone [%s]: Initialized at (%d,%d)"),
 		*GetName(), StartPosition.X, StartPosition.Y);
 }
 
 bool ARetroCoherenceClone::ExecuteAction(EPuzzleAction Action)
 {
-	BP_OnCloneActionExecuted(Action);
-	return GridMovement->MoveInDirection(Action);
+	if (!GridMovement)
+	{
+		return false;
+	}
+
+	const bool bSuccess = GridMovement->MoveInDirection(Action);
+	
+	if (bSuccess)
+	{
+		BP_OnActionExecuted(Action);
+	}
+
+	return bSuccess;
 }
 
 bool ARetroCoherenceClone::IsMoving() const
 {
-	return GridMovement ? GridMovement->IsMoving() : false;
+	return GridMovement && GridMovement->IsMoving();
+}
+
+FIntPoint ARetroCoherenceClone::GetGridPosition() const
+{
+	return GridMovement ? GridMovement->GetGridPosition() : FIntPoint::ZeroValue;
 }

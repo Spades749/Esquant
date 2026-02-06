@@ -27,25 +27,37 @@ enum class EPuzzleAction : uint8
 	Wait       UMETA(DisplayName = "Wait")
 };
 
-/** Couleur indicatrice de la plaque de pression (pas de différence gameplay) */
-UENUM(BlueprintType)
-enum class EPressurePlateColor : uint8
-{
-	Orange UMETA(DisplayName = "Orange"),
-	Blue   UMETA(DisplayName = "Blue"),
-	Red    UMETA(DisplayName = "Red")
-};
-
 /** État du puzzle room */
 UENUM(BlueprintType)
 enum class EPuzzlePhase : uint8
 {
-	Idle       UMETA(DisplayName = "Idle"),
-	Playing    UMETA(DisplayName = "Playing"),
-	Replaying  UMETA(DisplayName = "Replaying"),
-	TransitioningIn UMETA(DisplayName = "TransitioningIn"),
-	TransitioningOut UMETA(DisplayName = "TransitioningOut"),
-	Completed  UMETA(DisplayName = "Completed")
+	Idle              UMETA(DisplayName = "Idle"),
+	Playing           UMETA(DisplayName = "Playing"),
+	TransitioningIn   UMETA(DisplayName = "TransitioningIn"),
+	TransitioningOut  UMETA(DisplayName = "TransitioningOut"),
+	Completed         UMETA(DisplayName = "Completed"),
+	Dead              UMETA(DisplayName = "Dead")
+};
+
+/** Type de plaque de pression */
+UENUM(BlueprintType)
+enum class EPlateType : uint8
+{
+	/** Plaque rouge : activation one-shot (juste passer dessus suffit) - pour réactiver les portails */
+	OneShot    UMETA(DisplayName = "One Shot (Red)"),
+	
+	/** Plaque orange/bleue : activation hold (il faut rester dessus) - pour les ponts */
+	Hold       UMETA(DisplayName = "Hold (Orange/Blue)")
+};
+
+/** Couleur visuelle de la plaque (purement cosmétique maintenant) */
+UENUM(BlueprintType)
+enum class EPlateColor : uint8
+{
+	Red,
+	Orange,
+	Blue,
+	Green
 };
 
 // ─────────────────────────────────────────────
@@ -78,28 +90,28 @@ struct FRecordedAction
 	}
 };
 
-/** Enregistrement complet d'un round de puzzle */
+/** Enregistrement des actions pour le clone */
 USTRUCT(BlueprintType)
-struct FRoundRecording
+struct FCloneRecording
 {
 	GENERATED_BODY()
 
-	/** Toutes les actions enregistrées pendant ce round */
+	/** Toutes les actions enregistrées */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	TArray<FRecordedAction> Actions;
 
-	/** Position de départ du joueur pour ce round */
+	/** Position de départ du joueur */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	FIntPoint StartPosition = FIntPoint::ZeroValue;
-
-	/** Nombre d'étapes max avant l'apparition du clone */
-	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
-	int32 MaxSteps = 0;
 
 	void Reset()
 	{
 		Actions.Empty();
 		StartPosition = FIntPoint::ZeroValue;
-		MaxSteps = 0;
+	}
+
+	bool IsValid() const
+	{
+		return Actions.Num() > 0;
 	}
 };

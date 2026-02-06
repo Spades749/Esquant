@@ -1,6 +1,6 @@
 // GridMovementComponent.cpp
 // Esquant - Déplacement sur grille avec interpolation.
-// Le Tick ne tourne QUE pendant un mouvement (optimisation).
+// Synchronise la GridPosition avec la position physique pour gérer la gravité.
 
 #include "GridMovementComponent.h"
 #include "PuzzleGrid.h"
@@ -10,8 +10,8 @@
 UGridMovementComponent::UGridMovementComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
-	// Tick désactivé par défaut, activé uniquement pendant le mouvement
-	PrimaryComponentTick.bStartWithTickEnabled = false;
+	// Tick activé pour la synchronisation physique
+	PrimaryComponentTick.bStartWithTickEnabled = true;
 }
 
 // ─── API ─────────────────────────────────────────
@@ -63,30 +63,28 @@ bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 		return true;
 	}
 
-	// Calculer la destination via la grille (gère walkability + limites)
+	// Calculer la destination - PAS de vérification de walkability
 	const FIntPoint TargetPos = Grid->GetNeighbor(CurrentGridPosition, Direction);
-
-	if (TargetPos == CurrentGridPosition)
-	{
-		// Mouvement bloqué (mur ou hors-limites) → on finit le tour quand même
-		UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: Move blocked at (%d,%d) direction %d"),
-			*GetOwner()->GetName(), CurrentGridPosition.X, CurrentGridPosition.Y, static_cast<int32>(Direction));
-		OnMoveCompleted.Broadcast(CurrentGridPosition, Direction);
-		return true;
-	}
 
 	// ─── Démarrer l'interpolation ────────────────
 	CurrentMoveAction = Direction;
 	MoveStartLocation = GetOwner()->GetActorLocation();
 	MoveEndLocation = Grid->GridToWorld(TargetPos);
+	
+	// Garder la même hauteur Y pour le mouvement horizontal
+	// La gravité s'occupera de faire tomber le personnage après
+	MoveEndLocation.Z = MoveStartLocation.Z;
+	if (Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown)
+	{
+		// Pour les mouvements verticaux, on utilise la hauteur de la grille
+		MoveEndLocation.Z = Grid->GridToWorld(TargetPos).Z;
+	}
+	
 	MoveAlpha = 0.0f;
 	bIsMoving = true;
 
-	// Mettre à jour la position logique immédiatement (pour les checks du manager)
-	CurrentGridPosition = TargetPos;
-
-	// Activer le tick pour l'interpolation
-	SetComponentTickEnabled(true);
+	// Mettre à jour la position logique immédiatement
+	SetGridPosition(TargetPos);
 
 	UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: Moving to (%d,%d)"),
 		*GetOwner()->GetName(), TargetPos.X, TargetPos.Y);
@@ -107,23 +105,54 @@ void UGridMovementComponent::TeleportToPosition(FIntPoint NewPosition)
 	if (bIsMoving)
 	{
 		bIsMoving = false;
-		SetComponentTickEnabled(false);
 	}
 
-	CurrentGridPosition = NewPosition;
+	SetGridPosition(NewPosition);
 	const FVector WorldPos = Grid->GridToWorld(NewPosition);
 	GetOwner()->SetActorLocation(WorldPos);
 
 	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Teleported to (%d,%d)"),
 		*GetOwner()->GetName(), NewPosition.X, NewPosition.Y);
-	
 }
 
-// ─── Tick (interpolation) ────────────────────────
+void UGridMovementComponent::SyncGridPositionFromWorld()
+{
+	if (!Grid) return;
+
+	const FVector CurrentWorldPos = GetOwner()->GetActorLocation();
+	const FIntPoint NewGridPos = Grid->WorldToGrid(CurrentWorldPos);
+
+	if (NewGridPos != CurrentGridPosition)
+	{
+		UE_LOG(LogPuzzle, Verbose, TEXT("GridMovement [%s]: Synced from physics (%d,%d) -> (%d,%d)"),
+			*GetOwner()->GetName(), 
+			CurrentGridPosition.X, CurrentGridPosition.Y,
+			NewGridPos.X, NewGridPos.Y);
+
+		SetGridPosition(NewGridPos);
+	}
+}
+
+void UGridMovementComponent::SetGridPosition(FIntPoint NewPosition)
+{
+	if (NewPosition != CurrentGridPosition)
+	{
+		CurrentGridPosition = NewPosition;
+		OnGridPositionChanged.Broadcast(CurrentGridPosition);
+	}
+}
+
+// ─── Tick ────────────────────────────────────────
 
 void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// Synchroniser avec la physique quand on ne bouge pas volontairement
+	if (!bIsMoving && bSyncWithPhysics && Grid)
+	{
+		SyncGridPositionFromWorld();
+	}
 
 	if (!bIsMoving) return;
 
@@ -161,9 +190,6 @@ void UGridMovementComponent::FinishMove()
 
 	bIsMoving = false;
 	MoveAlpha = 0.0f;
-
-	// Désactiver le tick jusqu'au prochain mouvement
-	SetComponentTickEnabled(false);
 
 	const EPuzzleAction CompletedAction = CurrentMoveAction;
 	CurrentMoveAction = EPuzzleAction::None;

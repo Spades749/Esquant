@@ -1,10 +1,11 @@
 // Bridge.cpp
 // Esquant - Implémentation du pont dynamique.
 // Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
-// Modifie la walkability de la grille et sa propre visibilité selon l'état.
+// Pas de modification de WalkableCells - juste la collision physique.
 
 #include "Bridge.h"
 #include "PuzzleGrid.h"
+#include "PuzzleTypes.h"
 
 ABridge::ABridge()
 {
@@ -16,7 +17,7 @@ ABridge::ABridge()
 	BridgeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BridgeMesh"));
 	BridgeMesh->SetupAttachment(SceneRoot);
 	
-	// Collision activée par défaut (sera ajustée selon bIsActive)
+	// Collision activée par défaut
 	BridgeMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	BridgeMesh->SetCollisionResponseToAllChannels(ECR_Block);
 	BridgeMesh->SetCollisionObjectType(ECC_WorldStatic);
@@ -26,12 +27,11 @@ void ABridge::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Snap au runtime pour être sûr
+	// Snap au runtime
 	SnapToGrid();
 
 	// Appliquer l'état initial
 	bIsActive = bStartActive;
-	UpdateGridWalkability();
 	UpdateVisuals();
 
 	if (bIsActive)
@@ -51,8 +51,6 @@ void ABridge::BeginPlay()
 void ABridge::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-
-	// Auto-snap dans l'éditeur quand on modifie GridPosition
 	SnapToGrid();
 }
 
@@ -61,10 +59,9 @@ void ABridge::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	// Re-snap quand GridPosition ou Grid change dans l'éditeur
 	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, GridPosition) ||
-		PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, OwningGrid) ||
+		PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, Grid) ||
 		PropertyName == GET_MEMBER_NAME_CHECKED(ABridge, ZOffset))
 	{
 		SnapToGrid();
@@ -76,9 +73,9 @@ void ABridge::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent
 
 void ABridge::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator)
 {
-	// La logique est inversée selon le type de pont :
-	// - Pont Orange (bStartActive=true) : trigger ON → désactive (non-walkable)
-	// - Pont Bleu (bStartActive=false) : trigger ON → active (walkable)
+	// Logique HSR-like :
+	// - Pont Orange (bStartActive=true) : plaque pressée → désactive
+	// - Pont Bleu (bStartActive=false) : plaque pressée → active
 	
 	if (bStartActive)
 	{
@@ -116,11 +113,10 @@ void ABridge::ActivateBridge()
 	if (bIsActive) return;
 
 	bIsActive = true;
-	UpdateGridWalkability();
 	UpdateVisuals();
 	BP_OnActivated();
 
-	UE_LOG(LogPuzzle, Log, TEXT("Bridge [%s] at (%d,%d): ACTIVATED (walkable)"),
+	UE_LOG(LogPuzzle, Log, TEXT("Bridge [%s] at (%d,%d): ACTIVATED"),
 		*GetName(), GridPosition.X, GridPosition.Y);
 }
 
@@ -129,11 +125,10 @@ void ABridge::DeactivateBridge()
 	if (!bIsActive) return;
 
 	bIsActive = false;
-	UpdateGridWalkability();
 	UpdateVisuals();
 	BP_OnDeactivated();
 
-	UE_LOG(LogPuzzle, Log, TEXT("Bridge [%s] at (%d,%d): DEACTIVATED (non-walkable)"),
+	UE_LOG(LogPuzzle, Log, TEXT("Bridge [%s] at (%d,%d): DEACTIVATED"),
 		*GetName(), GridPosition.X, GridPosition.Y);
 }
 
@@ -152,7 +147,6 @@ void ABridge::ToggleBridge()
 void ABridge::ResetBridge()
 {
 	bIsActive = bStartActive;
-	UpdateGridWalkability();
 	UpdateVisuals();
 
 	if (bIsActive)
@@ -169,45 +163,27 @@ void ABridge::ResetBridge()
 
 void ABridge::SnapToGrid()
 {
-	if (!OwningGrid)
-	{
-		return;
-	}
+	if (!Grid) return;
 
-	// Positionner au SOL de la cellule (pas au centre)
-	const FVector WorldPos = OwningGrid->GridToWorldFloor(GridPosition, ZOffset);
+	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
 
 // ─── Private ─────────────────────────────────────
 
-void ABridge::UpdateGridWalkability()
-{
-	if (!OwningGrid)
-	{
-		UE_LOG(LogPuzzle, Warning, TEXT("Bridge [%s]: No OwningGrid assigned, cannot update walkability"),
-			*GetName());
-		return;
-	}
-
-	OwningGrid->SetCellWalkable(GridPosition, bIsActive);
-}
-
 void ABridge::UpdateVisuals()
 {
-	if (BridgeMesh)
+	if (!BridgeMesh) return;
+
+	// Visible/invisible + collision
+	BridgeMesh->SetVisibility(bIsActive);
+	
+	if (bIsActive)
 	{
-		// Rendre visible/invisible selon l'état
-		BridgeMesh->SetVisibility(bIsActive);
-		
-		// Gérer les collisions physiques
-		if (bIsActive && bEnableCollisionWhenActive)
-		{
-			BridgeMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		}
-		else
-		{
-			BridgeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		}
+		BridgeMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
+	else
+	{
+		BridgeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 }

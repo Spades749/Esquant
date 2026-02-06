@@ -11,6 +11,8 @@
 
 class APuzzleGrid;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSanctuaryReached, ASanctuary*, Sanctuary, AActor*, Player);
+
 UCLASS()
 class ASanctuary : public AActor
 {
@@ -30,7 +32,7 @@ protected:
 public:
 	// ─── API ──────────────────────────────────────
 	
-	/** Snap le sanctuaire sur la grille (au sol de la cellule) */
+	/** Snap le sanctuaire sur la grille */
 	UFUNCTION(BlueprintCallable, Category = "Sanctuary")
 	void SnapToGrid();
 
@@ -45,6 +47,11 @@ public:
 	/** Vérifie si une position correspond au sanctuaire */
 	UFUNCTION(BlueprintPure, Category = "Sanctuary")
 	bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
+
+	// ─── Events ───────────────────────────────────
+
+	UPROPERTY(BlueprintAssignable, Category = "Sanctuary|Events")
+	FOnSanctuaryReached OnSanctuaryReached;
 
 protected:
 	// ─── Blueprint Events ─────────────────────────
@@ -63,15 +70,15 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 
-	/** Référence à la grille de puzzle (obligatoire pour le snap automatique) */
+	/** Référence à la grille de puzzle (OBLIGATOIRE) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sanctuary|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner. */
+	/** Position sur la grille (X, Y) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sanctuary|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Décalage vertical par rapport au sol de la cellule (en cm) */
+	/** Décalage vertical */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sanctuary|Config")
 	float ZOffset = 0.0f;
 };

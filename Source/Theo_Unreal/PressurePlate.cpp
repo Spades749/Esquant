@@ -1,7 +1,7 @@
 // PressurePlate.cpp
 // Esquant - Implémentation de la plaque de pression.
-// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
-// Gère le comptage d'occupants pour le comportement "hold".
+// OneShot : active une fois quand on passe dessus (pour réactiver les portails)
+// Hold : active/désactive selon présence (pour les ponts)
 
 #include "PressurePlate.h"
 #include "PuzzleGrid.h"
@@ -22,20 +22,17 @@ APressurePlate::APressurePlate()
 void APressurePlate::BeginPlay()
 {
 	Super::BeginPlay();
-
-	// Snap au runtime pour être sûr
 	SnapToGrid();
 
-	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: Position=(%d,%d), Color=%d, StayActive=%d, Targets=%d"),
+	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: Position=(%d,%d), Type=%s, Color=%d, Targets=%d"),
 		*GetName(), GridPosition.X, GridPosition.Y, 
-		static_cast<int32>(PlateColor), bStayActiveOnExit, TargetActors.Num());
+		PlateType == EPlateType::OneShot ? TEXT("OneShot") : TEXT("Hold"),
+		static_cast<int32>(PlateColor), TargetActors.Num());
 }
 
 void APressurePlate::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-
-	// Auto-snap dans l'éditeur quand on modifie GridPosition
 	SnapToGrid();
 }
 
@@ -44,7 +41,6 @@ void APressurePlate::PostEditChangeProperty(FPropertyChangedEvent& PropertyChang
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	// Re-snap quand GridPosition ou Grid change dans l'éditeur
 	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(APressurePlate, GridPosition) ||
 		PropertyName == GET_MEMBER_NAME_CHECKED(APressurePlate, Grid) ||
@@ -55,86 +51,110 @@ void APressurePlate::PostEditChangeProperty(FPropertyChangedEvent& PropertyChang
 }
 #endif
 
-void APressurePlate::Activate(AActor* Activator)
+void APressurePlate::OnActorEnter(AActor* Actor)
 {
 	OccupantCount++;
 
-	// Seulement activer si c'était désactivé
-	if (!bIsActivated)
+	if (PlateType == EPlateType::OneShot)
 	{
-		bIsActivated = true;
-		TriggerTargets(true, Activator);
-		OnPlateStateChanged.Broadcast(this, true);
-		BP_OnActivated();
+		// OneShot : déclenche une seule fois
+		if (!bHasBeenTriggered)
+		{
+			bHasBeenTriggered = true;
+			ActivatePlate();
+			TriggerTargets(true);
+			OnPlateTriggered.Broadcast(this);
+			BP_OnTriggered();
 
-		UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): ACTIVATED by [%s]"),
-			*GetName(), GridPosition.X, GridPosition.Y, *GetNameSafe(Activator));
+			UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): TRIGGERED (OneShot) by [%s]"),
+				*GetName(), GridPosition.X, GridPosition.Y, *GetNameSafe(Actor));
+		}
 	}
-	else
+	else // Hold
 	{
-		UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Occupant added (count=%d)"),
-			*GetName(), OccupantCount);
+		// Hold : active quand quelqu'un entre
+		if (!bIsActivated)
+		{
+			ActivatePlate();
+			TriggerTargets(true);
+
+			UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): ACTIVATED (Hold) by [%s]"),
+				*GetName(), GridPosition.X, GridPosition.Y, *GetNameSafe(Actor));
+		}
 	}
 }
 
-void APressurePlate::Deactivate()
+void APressurePlate::OnActorExit(AActor* Actor)
 {
 	if (OccupantCount > 0)
 	{
 		OccupantCount--;
 	}
 
-	// Seulement désactiver si plus personne dessus ET pas en mode "stay active"
-	if (bIsActivated && OccupantCount <= 0 && !bStayActiveOnExit)
+	// OneShot : ne désactive jamais
+	if (PlateType == EPlateType::OneShot)
 	{
-		bIsActivated = false;
-		TriggerTargets(false, nullptr);
-		OnPlateStateChanged.Broadcast(this, false);
-		BP_OnDeactivated();
-
-		UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): DEACTIVATED"),
-			*GetName(), GridPosition.X, GridPosition.Y);
+		return;
 	}
-	else
+
+	// Hold : désactive si plus personne dessus
+	if (bIsActivated && OccupantCount <= 0)
 	{
-		UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Occupant removed (count=%d, stayActive=%d)"),
-			*GetName(), OccupantCount, bStayActiveOnExit);
+		DeactivatePlate();
+		TriggerTargets(false);
+
+		UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): DEACTIVATED (Hold)"),
+			*GetName(), GridPosition.X, GridPosition.Y);
 	}
 }
 
 void APressurePlate::ResetPlate()
 {
 	bIsActivated = false;
+	bHasBeenTriggered = false;
 	OccupantCount = 0;
 
-	// Notifier les cibles qu'elles doivent se reset aussi
-	TriggerTargets(false, nullptr);
+	// Désactiver les cibles
+	TriggerTargets(false);
 
 	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: RESET"), *GetName());
 }
 
 void APressurePlate::SnapToGrid()
 {
-	if (!Grid)
-	{
-		return;
-	}
+	if (!Grid) return;
 
-	// Positionner au SOL de la cellule (pas au centre)
 	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
 
-void APressurePlate::TriggerTargets(bool bActivated, AActor* TriggerInstigator)
+void APressurePlate::ActivatePlate()
+{
+	if (bIsActivated) return;
+	
+	bIsActivated = true;
+	OnPlateStateChanged.Broadcast(this, true);
+	BP_OnActivated();
+}
+
+void APressurePlate::DeactivatePlate()
+{
+	if (!bIsActivated) return;
+	
+	bIsActivated = false;
+	OnPlateStateChanged.Broadcast(this, false);
+	BP_OnDeactivated();
+}
+
+void APressurePlate::TriggerTargets(bool bActivated)
 {
 	for (AActor* Target : TargetActors)
 	{
 		if (!IsValid(Target)) continue;
 
-		// Utiliser l'interface si implémentée
 		if (Target->Implements<UTriggerableInterface>())
 		{
-			ITriggerableInterface::Execute_OnTriggered(Target, bActivated, TriggerInstigator ? TriggerInstigator : this);
+			ITriggerableInterface::Execute_OnTriggered(Target, bActivated, this);
 			
 			UE_LOG(LogPuzzle, Verbose, TEXT("PressurePlate [%s]: Triggered [%s] (activated=%d)"),
 				*GetName(), *Target->GetName(), bActivated);

@@ -21,8 +21,6 @@ ASanctuary::ASanctuary()
 void ASanctuary::BeginPlay()
 {
 	Super::BeginPlay();
-
-	// Snap au runtime pour être sûr
 	SnapToGrid();
 
 	UE_LOG(LogPuzzle, Log, TEXT("Sanctuary [%s]: Position=(%d,%d)"),
@@ -32,8 +30,6 @@ void ASanctuary::BeginPlay()
 void ASanctuary::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-
-	// Auto-snap dans l'éditeur quand on modifie GridPosition
 	SnapToGrid();
 }
 
@@ -42,7 +38,6 @@ void ASanctuary::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	// Re-snap quand GridPosition ou Grid change dans l'éditeur
 	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(ASanctuary, GridPosition) ||
 		PropertyName == GET_MEMBER_NAME_CHECKED(ASanctuary, Grid) ||
@@ -55,18 +50,15 @@ void ASanctuary::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEv
 
 void ASanctuary::SnapToGrid()
 {
-	if (!Grid)
-	{
-		return;
-	}
+	if (!Grid) return;
 
-	// Positionner au SOL de la cellule (pas au centre)
 	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
 
 void ASanctuary::OnPlayerReached(AActor* Player)
 {
+	OnSanctuaryReached.Broadcast(this, Player);
 	BP_OnPlayerReached(Player);
 	
 	UE_LOG(LogPuzzle, Log, TEXT("Sanctuary [%s]: Player [%s] reached the sanctuary!"),

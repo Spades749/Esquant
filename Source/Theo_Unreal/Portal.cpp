@@ -1,10 +1,10 @@
 // Portal.cpp
 // Esquant - Implémentation du portail de téléportation.
 // Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
-// Utilise un guard (bIsTeleporting) pour éviter les boucles infinies de téléportation.
 
 #include "Portal.h"
 #include "PuzzleGrid.h"
+#include "PuzzleTypes.h"
 
 // ─── Constructor ─────────────────────────────────
 
@@ -17,8 +17,6 @@ APortal::APortal()
 
 	PortalMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PortalMesh"));
 	PortalMesh->SetupAttachment(SceneRoot);
-
-	// Pas de collision physique : la téléportation est gérée par le système de grille
 	PortalMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
@@ -28,7 +26,6 @@ void APortal::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Snap au runtime pour être sûr
 	SnapToGrid();
 
 	bIsActive = bStartActive;
@@ -41,14 +38,12 @@ void APortal::BeginPlay()
 	}
 	else if (PairedPortal->PairedPortal != this)
 	{
-		// Auto-correction du jumelage bidirectionnel
 		UE_LOG(LogPuzzle, Warning,
-			TEXT("Portal [%s]: Paired portal [%s] doesn't reference back. Auto-fixing bidirectional link."),
+			TEXT("Portal [%s]: Paired portal [%s] doesn't reference back. Auto-fixing."),
 			*GetName(), *PairedPortal->GetName());
 		PairedPortal->PairedPortal = this;
 	}
 
-	// Appliquer l'état visuel initial
 	if (bIsActive)
 	{
 		BP_OnActivated();
@@ -66,8 +61,6 @@ void APortal::BeginPlay()
 void APortal::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-
-	// Auto-snap dans l'éditeur quand on modifie GridPosition
 	SnapToGrid();
 }
 
@@ -76,7 +69,6 @@ void APortal::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	// Re-snap quand GridPosition ou Grid change dans l'éditeur
 	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(APortal, GridPosition) ||
 		PropertyName == GET_MEMBER_NAME_CHECKED(APortal, Grid) ||
@@ -91,7 +83,6 @@ void APortal::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent
 
 FIntPoint APortal::TeleportActor(AActor* Traveler)
 {
-	// Vérifications de sécurité
 	if (!IsValid(Traveler))
 	{
 		UE_LOG(LogPuzzle, Warning, TEXT("Portal [%s]: TeleportActor called with invalid traveler"), *GetName());
@@ -116,9 +107,7 @@ FIntPoint APortal::TeleportActor(AActor* Traveler)
 		return GridPosition;
 	}
 
-	// ─── Exécution de la téléportation ───────────
-
-	// Activer le guard anti-récursion sur les deux portails
+	// Guard anti-récursion
 	bIsTeleporting = true;
 	PairedPortal->bIsTeleporting = true;
 
@@ -129,15 +118,14 @@ FIntPoint APortal::TeleportActor(AActor* Traveler)
 		GridPosition.X, GridPosition.Y,
 		Destination.X, Destination.Y);
 
-	// Feedback visuel/audio (via Blueprints)
+	// Feedback
 	BP_OnTeleport(Traveler);
 	PairedPortal->BP_OnTeleport(Traveler);
 
-	// Broadcast event
 	OnTeleport.Broadcast(this, Traveler);
 	PairedPortal->OnTeleport.Broadcast(PairedPortal, Traveler);
 
-	// Désactiver la paire après utilisation (usage unique)
+	// Désactiver la paire après utilisation
 	DeactivatePair();
 
 	// Relâcher le guard
@@ -191,12 +179,8 @@ void APortal::DeactivatePair()
 
 void APortal::SnapToGrid()
 {
-	if (!Grid)
-	{
-		return;
-	}
+	if (!Grid) return;
 
-	// Positionner au SOL de la cellule (pas au centre)
 	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }
@@ -210,18 +194,11 @@ FIntPoint APortal::GetDestinationPosition() const
 
 void APortal::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator)
 {
+	// Plaque rouge (OneShot) → réactive la paire
 	if (bActivated)
 	{
-		// Une plaque de pression active = réactiver la paire
 		ReactivatePair();
 		UE_LOG(LogPuzzle, Log, TEXT("Portal [%s]: Reactivated via trigger from [%s]"),
-			*GetName(), *GetNameSafe(TriggerInstigator));
-	}
-	else
-	{
-		// Désactivation optionnelle via plaque (si besoin dans un puzzle avancé)
-		DeactivatePair();
-		UE_LOG(LogPuzzle, Log, TEXT("Portal [%s]: Deactivated via trigger from [%s]"),
 			*GetName(), *GetNameSafe(TriggerInstigator));
 	}
 }

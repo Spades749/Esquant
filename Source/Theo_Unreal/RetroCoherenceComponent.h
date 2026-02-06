@@ -1,7 +1,7 @@
 // RetroCoherenceComponent.h
-// Esquant - Composant d'enregistrement des actions du joueur.
-// Attaché au joueur, enregistre chaque action pour le rejeu par le clone.
-// Le PuzzleRoomManager contrôle quand l'enregistrement démarre/s'arrête.
+// Esquant - Composant de rétro-cohérence.
+// Enregistre les actions du joueur pour les rejouer avec le clone.
+// Simplifié : pas de système de rounds, un seul enregistrement.
 
 #pragma once
 
@@ -20,53 +20,45 @@ public:
 
 	// ─── API ─────────────────────────────────────
 
-	/** Démarrer l'enregistrement d'un nouveau round */
+	/** Démarrer l'enregistrement des actions */
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
-	void StartRecording(FIntPoint PlayerStartPosition, int32 InMaxSteps);
+	void StartRecording(FIntPoint StartPosition);
 
-	/** Arrêter l'enregistrement du round en cours */
+	/** Arrêter l'enregistrement */
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
 	void StopRecording();
 
-	/**
-	 * Enregistrer une action du joueur.
-	 * @param Action - Direction du mouvement
-	 * @param FromPos - Position avant l'action
-	 * @param ToPos - Position après l'action
-	 */
+	/** Enregistrer une action */
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
-	void RecordAction(EPuzzleAction Action, FIntPoint FromPos, FIntPoint ToPos);
+	void RecordAction(EPuzzleAction Action, FIntPoint FromPosition, FIntPoint ToPosition);
 
-	/** Obtenir l'enregistrement du round précédent (pour le clone) */
-	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
-	const FRoundRecording& GetPreviousRecording() const { return PreviousRoundRecording; }
+	/** Effacer l'enregistrement */
+	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
+	void ClearRecording();
 
-	/** Existe-t-il un enregistrement du round précédent ? */
+	// ─── Queries ──────────────────────────────────
+
+	/** Y a-t-il un enregistrement valide ? */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
-	bool HasPreviousRecording() const { return PreviousRoundRecording.Actions.Num() > 0; }
+	bool HasRecording() const { return Recording.IsValid(); }
 
 	/** Est-on en train d'enregistrer ? */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
 	bool IsRecording() const { return bIsRecording; }
 
-	/** Obtenir l'action N du round précédent (pour le rejeu par le clone) */
+	/** Obtenir l'enregistrement actuel */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
-	EPuzzleAction GetPreviousActionAtStep(int32 StepIndex) const;
+	const FCloneRecording& GetRecording() const { return Recording; }
 
-	/** Réinitialiser tous les enregistrements */
-	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
-	void ClearAllRecordings();
-
-	/** Nombre d'actions enregistrées dans le round en cours */
+	/** Obtenir l'action à un step donné */
 	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
-	int32 GetCurrentRecordingCount() const { return CurrentRoundRecording.Actions.Num(); }
+	EPuzzleAction GetActionAtStep(int32 Step) const;
+
+	/** Obtenir le nombre d'actions enregistrées */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence")
+	int32 GetRecordedActionCount() const { return Recording.Actions.Num(); }
 
 private:
-	/** Enregistrement du round en cours */
-	FRoundRecording CurrentRoundRecording;
-
-	/** Enregistrement du round précédent (utilisé par le clone) */
-	FRoundRecording PreviousRoundRecording;
-
+	FCloneRecording Recording;
 	bool bIsRecording = false;
 };

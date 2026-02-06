@@ -1,7 +1,6 @@
 // RetroCoherenceClone.h
-// Esquant - Le "joueur du passé" qui rejoue les actions enregistrées.
-// Acteur simple avec un GridMovementComponent.
-// Le PuzzleRoomManager lui ordonne de jouer ses actions pas à pas.
+// Esquant - Clone de rétro-cohérence.
+// Rejoue les actions enregistrées du joueur.
 
 #pragma once
 
@@ -10,10 +9,10 @@
 #include "PuzzleTypes.h"
 #include "RetroCoherenceClone.generated.h"
 
-class UGridMovementComponent;
 class APuzzleGrid;
+class UGridMovementComponent;
 
-UCLASS(BlueprintType)
+UCLASS()
 class THEO_UNREAL_API ARetroCoherenceClone : public AActor
 {
 	GENERATED_BODY()
@@ -21,55 +20,46 @@ class THEO_UNREAL_API ARetroCoherenceClone : public AActor
 public:
 	ARetroCoherenceClone();
 
-	// ─── Components ──────────────────────────────
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Clone|Components")
-	TObjectPtr<UGridMovementComponent> GridMovement;
-
 	// ─── API ─────────────────────────────────────
 
-	/**
-	 * Initialiser le clone sur la grille.
-	 * @param Grid - Référence à la grille
-	 * @param StartPosition - Position de départ (= position de départ du joueur au round précédent)
-	 */
-	UFUNCTION(BlueprintCallable, Category = "Clone")
-	void InitializeClone(APuzzleGrid* Grid, FIntPoint StartPosition);
+	/** Initialiser le clone sur une grille à une position donnée */
+	UFUNCTION(BlueprintCallable, Category = "RetroCoherence Clone")
+	void InitializeClone(APuzzleGrid* InGrid, FIntPoint StartPosition);
 
-	/**
-	 * Exécuter une action (appelé par le PuzzleRoomManager à chaque pas).
-	 * @param Action - L'action à exécuter
-	 * @return true si le mouvement a démarré
-	 */
-	UFUNCTION(BlueprintCallable, Category = "Clone")
+	/** Exécuter une action (appelé par le PuzzleRoomManager) */
+	UFUNCTION(BlueprintCallable, Category = "RetroCoherence Clone")
 	bool ExecuteAction(EPuzzleAction Action);
 
-	/** Le clone est-il en train de bouger ? */
-	UFUNCTION(BlueprintPure, Category = "Clone")
+	/** Le clone est-il en mouvement ? */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence Clone")
 	bool IsMoving() const;
 
+	/** Position actuelle sur la grille */
+	UFUNCTION(BlueprintPure, Category = "RetroCoherence Clone")
+	FIntPoint GetGridPosition() const;
+
+	// ─── Components (public pour accès depuis Manager) ───
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UGridMovementComponent> GridMovement;
+
 protected:
-	// ─── Blueprint Feedback Hooks ────────────────
-	// Pour le visuel du clone (matériau translucide, particules, etc.)
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "Clone|Feedback")
-	void BP_OnCloneSpawned();
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "Clone|Feedback")
-	void BP_OnCloneActionExecuted(EPuzzleAction Action);
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "Clone|Feedback")
-	void BP_OnCloneDespawned();
-
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	// ─── Visual Components ───────────────────────
+	// ─── Blueprint Events ─────────────────────────
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Clone|Components")
+	UFUNCTION(BlueprintImplementableEvent, Category = "RetroCoherence Clone", meta = (DisplayName = "On Clone Initialized"))
+	void BP_OnInitialized();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "RetroCoherence Clone", meta = (DisplayName = "On Action Executed"))
+	void BP_OnActionExecuted(EPuzzleAction Action);
+
+protected:
+	// ─── Components ──────────────────────────────
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> SceneRoot;
 
-	/** Mesh du clone - configurez dans le Blueprint enfant (mesh translucide/fantôme) */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Clone|Components")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> CloneMesh;
 };

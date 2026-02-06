@@ -1,6 +1,7 @@
 // PuzzleGrid.cpp
 // Esquant - Implémentation de la grille de puzzle.
 // Mapping : Grid X → World X (horizontal), Grid Y → World Z (vertical, side-view).
+// Plus de WalkableCells - le mouvement est libre.
 
 #include "PuzzleGrid.h"
 #include "DrawDebugHelpers.h"
@@ -30,31 +31,17 @@ void APuzzleGrid::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Validate grid data
-	const int32 ExpectedSize = GridWidth * GridHeight;
-	if (WalkableCells.Num() != ExpectedSize)
-	{
-		UE_LOG(LogPuzzle, Warning,
-			TEXT("PuzzleGrid [%s]: WalkableCells size mismatch (expected %d, got %d). Reinitializing."),
-			*GetName(), ExpectedSize, WalkableCells.Num());
-		InitializeGrid();
-	}
-
 	if (bDrawDebugGrid)
 	{
 		DrawDebugGrid();
 	}
+
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleGrid [%s]: Ready (CellSize=%.0f)"), *GetName(), CellSize);
 }
 
 void APuzzleGrid::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-
-	const int32 ExpectedSize = GridWidth * GridHeight;
-	if (WalkableCells.Num() != ExpectedSize)
-	{
-		InitializeGrid();
-	}
 }
 
 // ─── Grid Utilities ──────────────────────────────
@@ -96,23 +83,6 @@ FIntPoint APuzzleGrid::WorldToGrid(FVector WorldPos) const
 	);
 }
 
-bool APuzzleGrid::IsValidPosition(FIntPoint GridPos) const
-{
-	return GridPos.X >= 0 && GridPos.X < GridWidth
-		&& GridPos.Y >= 0 && GridPos.Y < GridHeight;
-}
-
-bool APuzzleGrid::IsWalkable(FIntPoint GridPos) const
-{
-	if (!IsValidPosition(GridPos))
-	{
-		return false;
-	}
-
-	const int32 Index = ToIndex(GridPos);
-	return WalkableCells.IsValidIndex(Index) && WalkableCells[Index];
-}
-
 FIntPoint APuzzleGrid::GetNeighbor(FIntPoint From, EPuzzleAction Direction) const
 {
 	const FIntPoint DirVec = DirectionToVector(Direction);
@@ -123,48 +93,11 @@ FIntPoint APuzzleGrid::GetNeighbor(FIntPoint From, EPuzzleAction Direction) cons
 		return From;
 	}
 
-	const FIntPoint Target = From + DirVec;
-	return IsWalkable(Target) ? Target : From;
-}
-
-void APuzzleGrid::SetCellWalkable(FIntPoint GridPos, bool bWalkable)
-{
-	if (!IsValidPosition(GridPos))
-	{
-		UE_LOG(LogPuzzle, Warning, TEXT("PuzzleGrid: SetCellWalkable called with invalid position (%d, %d)"),
-			GridPos.X, GridPos.Y);
-		return;
-	}
-
-	const int32 Index = ToIndex(GridPos);
-	if (WalkableCells.IsValidIndex(Index))
-	{
-		WalkableCells[Index] = bWalkable;
-	}
-}
-
-void APuzzleGrid::InitializeGrid()
-{
-	const int32 TotalCells = GridWidth * GridHeight;
-	WalkableCells.Init(true, TotalCells);
-
-	UE_LOG(LogPuzzle, Log, TEXT("PuzzleGrid [%s]: Initialized %dx%d grid (%d cells, CellSize=%.0f)"),
-		*GetName(), GridWidth, GridHeight, TotalCells, CellSize);
+	// Pas de vérification de walkability - le joueur peut aller partout
+	return From + DirVec;
 }
 
 // ─── Static Helpers ──────────────────────────────
-
-EPuzzleAction APuzzleGrid::GetOppositeDirection(EPuzzleAction Direction)
-{
-	switch (Direction)
-	{
-	case EPuzzleAction::MoveLeft:  return EPuzzleAction::MoveRight;
-	case EPuzzleAction::MoveRight: return EPuzzleAction::MoveLeft;
-	case EPuzzleAction::MoveUp:    return EPuzzleAction::MoveDown;
-	case EPuzzleAction::MoveDown:  return EPuzzleAction::MoveUp;
-	default: return EPuzzleAction::None;
-	}
-}
 
 FIntPoint APuzzleGrid::DirectionToVector(EPuzzleAction Direction)
 {
@@ -179,25 +112,21 @@ void APuzzleGrid::DrawDebugGrid() const
 	const UWorld* World = GetWorld();
 	if (!World) return;
 
-	const float Duration = (DebugDrawDuration <= 0.0f) ? 999999.0f : DebugDrawDuration;
+	const float Duration = 999999.0f;
 	const float HalfCell = CellSize * 0.45f;
 
-	for (int32 Y = 0; Y < GridHeight; ++Y)
+	for (int32 Y = 0; Y < DebugGridHeight; ++Y)
 	{
-		for (int32 X = 0; X < GridWidth; ++X)
+		for (int32 X = 0; X < DebugGridWidth; ++X)
 		{
 			const FIntPoint Pos(X, Y);
 			const FVector Center = GridToWorld(Pos);
-			const bool bWalkable = IsWalkable(Pos);
 
-			// Green = walkable, Red = blocked
-			const FColor CellColor = bWalkable ? FColor::Green : FColor::Red;
-
-			// Draw cell outline (thin box, flat on Y since side-view)
+			// Draw cell outline
 			DrawDebugBox(
 				World, Center,
 				FVector(HalfCell, 2.0f, HalfCell),
-				CellColor, false, Duration, 0, 1.5f
+				FColor::Cyan, false, Duration, 0, 1.0f
 			);
 
 			// Draw coordinates text
@@ -205,7 +134,7 @@ void APuzzleGrid::DrawDebugGrid() const
 			DrawDebugString(
 				World,
 				Center + FVector(0.0f, -5.0f, HalfCell + 10.0f),
-				CellText, nullptr, FColor::White, Duration, false, 0.8f
+				CellText, nullptr, FColor::White, Duration, false, 0.7f
 			);
 		}
 	}

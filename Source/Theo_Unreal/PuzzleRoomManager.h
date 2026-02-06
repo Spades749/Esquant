@@ -1,30 +1,36 @@
 // PuzzleRoomManager.h
 // Esquant - Orchestrateur du puzzle de rétro-cohérence.
-// Gère les rounds, les clones, les éléments déclenchables, les ponts et la caméra.
+// 
+// Gameplay HSR-like :
+// - Pas de système de rounds
+// - Clone apparaît après X steps (configurable)
+// - Mort par : collision avec clone OU spikes
+// - Reset complet du puzzle à la mort
+// - Victoire en atteignant le sanctuaire
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "PuzzleTypes.h"
-#include "PuzzleCamera.h" // AJOUT: Include pour accéder à FOnCameraTransitionComplete
+#include "PuzzleCamera.h"
 #include "PuzzleRoomManager.generated.h"
 
 class APuzzleGrid;
 class APressurePlate;
 class APortal;
 class ABridge;
+class ASpikes;
+class ASanctuary;
 class ARetroCoherenceClone;
 class URetroCoherenceComponent;
 class UGridMovementComponent;
-// class APuzzleCamera; // SUPPRIMÉ: Plus besoin de forward declaration, on include directement
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoundChanged, int32, NewRound);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnStepChanged, int32, NewStep);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPuzzleCompleted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPuzzleReset);
-// SUPPRIMÉ: DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCameraTransitionComplete);
-// Le delegate est déjà déclaré dans PuzzleCamera.h
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerDied);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCloneSpawned);
 
 UCLASS()
 class APuzzleRoomManager : public AActor
@@ -42,21 +48,21 @@ public:
 
 	/** Enregistre les composants du joueur */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
-	void RegisterPlayerMovement(UGridMovementComponent* InPlayerMovement, URetroCoherenceComponent* InRetroCoherence);
+	void RegisterPlayer(UGridMovementComponent* InPlayerMovement, URetroCoherenceComponent* InRetroCoherence);
 
 	/** Démarre le puzzle avec transition caméra */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void StartPuzzle();
 
-	/** Démarre le puzzle sans transition caméra (pour tests) */
+	/** Démarre le puzzle immédiatement (sans transition) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void StartPuzzleImmediate();
 
-	/** Réinitialise le puzzle */
+	/** Reset complet du puzzle (appelé à la mort) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void ResetPuzzle();
 
-	/** Quitte le puzzle et retourne à la caméra joueur */
+	/** Quitte le puzzle */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void ExitPuzzle();
 
@@ -64,10 +70,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void RequestPlayerMove(EPuzzleAction Direction);
 
-	// ─── Queries ──────────────────────────────────────
+	/** Appelé quand le joueur meurt (spikes ou collision clone) */
+	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
+	void OnPlayerDeath();
 
-	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
-	int32 GetCurrentRound() const { return CurrentRound; }
+	// ─── Queries ──────────────────────────────────────
 
 	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
 	int32 GetCurrentStep() const { return CurrentStep; }
@@ -76,12 +83,12 @@ public:
 	EPuzzlePhase GetCurrentPhase() const { return CurrentPhase; }
 
 	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
-	int32 GetMaxStepsPerRound() const { return MaxStepsPerRound; }
+	int32 GetStepsBeforeClone() const { return StepsBeforeClone; }
+
+	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
+	bool IsCloneActive() const { return ActiveClone != nullptr; }
 
 	// ─── Events ───────────────────────────────────────
-
-	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
-	FOnRoundChanged OnRoundChanged;
 
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnStepChanged OnStepChanged;
@@ -93,6 +100,12 @@ public:
 	FOnPuzzleReset OnPuzzleReset;
 
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
+	FOnPlayerDied OnPlayerDied;
+
+	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
+	FOnCloneSpawned OnCloneSpawned;
+
+	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnCameraTransitionComplete OnCameraTransitionComplete;
 
 protected:
@@ -101,17 +114,17 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Puzzle Started"))
 	void BP_OnPuzzleStarted();
 
-	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Round Started"))
-	void BP_OnRoundStarted(int32 RoundNumber);
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Round Ended"))
-	void BP_OnRoundEnded(int32 RoundNumber);
-
 	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Puzzle Completed"))
 	void BP_OnPuzzleCompleted();
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Puzzle Reset"))
 	void BP_OnPuzzleReset();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Player Died"))
+	void BP_OnPlayerDied();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Clone Spawned"))
+	void BP_OnCloneSpawned();
 
 	// ─── Config ───────────────────────────────────────
 
@@ -128,13 +141,17 @@ protected:
 	TArray<TObjectPtr<ABridge>> Bridges;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
+	TArray<TObjectPtr<ASpikes>> SpikeZones;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
+	TObjectPtr<ASanctuary> Sanctuary;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
 	FIntPoint PlayerSpawnPosition = FIntPoint(0, 0);
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
-	FIntPoint SanctuaryPosition = FIntPoint(6, 0);
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
-	int32 MaxStepsPerRound = 9;
+	/** Nombre de steps avant que le clone n'apparaisse */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config", meta = (ClampMin = "1"))
+	int32 StepsBeforeClone = 10;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
 	TSubclassOf<ARetroCoherenceClone> CloneClass;
@@ -148,15 +165,13 @@ protected:
 	float CameraTransitionDuration = 1.5f;
 
 private:
-	// ─── Round Management ─────────────────────────────
-
-	void StartNewRound();
-	void EndCurrentRound();
-
 	// ─── Step Processing ──────────────────────────────
 
 	UFUNCTION()
 	void OnAnyMoveCompleted(FIntPoint NewPosition, EPuzzleAction Action);
+
+	UFUNCTION()
+	void OnPlayerGridPositionChanged(FIntPoint NewPosition);
 
 	void ProcessStepResult();
 
@@ -164,11 +179,12 @@ private:
 
 	void CheckPortals();
 	void UpdatePressurePlates();
-	void UpdateBridges();
+	void CheckCloneCollision();
 	bool CheckWinCondition() const;
 
 	// ─── Clone Management ─────────────────────────────
 
+	void TrySpawnClone();
 	void SpawnClone();
 	void DestroyClone();
 
@@ -185,7 +201,10 @@ private:
 	APortal* FindActivePortalAtPosition(FIntPoint Position) const;
 	APressurePlate* FindPlateAtPosition(FIntPoint Position) const;
 	void ResetAllPuzzleElements();
-	void UpdatePositionTracking(AActor* Actor, FIntPoint NewPosition);
+	void BindSpikeEvents();
+
+	UFUNCTION()
+	void OnSpikeKilledActor(ASpikes* Spike, AActor* Victim);
 
 	// ─── State ────────────────────────────────────────
 
@@ -199,7 +218,6 @@ private:
 	TObjectPtr<ARetroCoherenceClone> ActiveClone;
 
 	EPuzzlePhase CurrentPhase = EPuzzlePhase::Idle;
-	int32 CurrentRound = 0;
 	int32 CurrentStep = 0;
 	int32 PendingMoveCount = 0;
 

@@ -1,6 +1,5 @@
 // RetroCoherenceComponent.cpp
-// Esquant - Enregistrement des actions du joueur pour la rétro-cohérence.
-// L'enregistrement en cours devient "previous" quand le round se termine.
+// Esquant - Implémentation du composant de rétro-cohérence.
 
 #include "RetroCoherenceComponent.h"
 
@@ -9,42 +8,25 @@ URetroCoherenceComponent::URetroCoherenceComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-void URetroCoherenceComponent::StartRecording(FIntPoint PlayerStartPosition, int32 InMaxSteps)
+void URetroCoherenceComponent::StartRecording(FIntPoint StartPosition)
 {
-	// Sauvegarder le round précédent
-	if (CurrentRoundRecording.Actions.Num() > 0)
-	{
-		PreviousRoundRecording = CurrentRoundRecording;
-	}
-
-	// Préparer le nouveau round
-	CurrentRoundRecording.Reset();
-	CurrentRoundRecording.StartPosition = PlayerStartPosition;
-	CurrentRoundRecording.MaxSteps = InMaxSteps;
+	Recording.Reset();
+	Recording.StartPosition = StartPosition;
 	bIsRecording = true;
 
-	UE_LOG(LogPuzzle, Log,
-		TEXT("RetroCoherence [%s]: Recording started. StartPos=(%d,%d), MaxSteps=%d, HasPrevious=%d"),
-		*GetOwner()->GetName(), PlayerStartPosition.X, PlayerStartPosition.Y,
-		InMaxSteps, PreviousRoundRecording.Actions.Num() > 0);
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Started recording at (%d,%d)"),
+		*GetOwner()->GetName(), StartPosition.X, StartPosition.Y);
 }
 
 void URetroCoherenceComponent::StopRecording()
 {
-	if (!bIsRecording)
-	{
-		UE_LOG(LogPuzzle, Warning, TEXT("RetroCoherence [%s]: StopRecording called but not recording"),
-			*GetOwner()->GetName());
-		return;
-	}
-
 	bIsRecording = false;
 
-	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Recording stopped. %d actions recorded."),
-		*GetOwner()->GetName(), CurrentRoundRecording.Actions.Num());
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Stopped recording (%d actions)"),
+		*GetOwner()->GetName(), Recording.Actions.Num());
 }
 
-void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint FromPos, FIntPoint ToPos)
+void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint FromPosition, FIntPoint ToPosition)
 {
 	if (!bIsRecording)
 	{
@@ -53,29 +35,26 @@ void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint From
 		return;
 	}
 
-	CurrentRoundRecording.Actions.Emplace(Action, FromPos, ToPos);
+	Recording.Actions.Add(FRecordedAction(Action, FromPosition, ToPosition));
 
-	UE_LOG(LogPuzzle, Verbose,
-		TEXT("RetroCoherence [%s]: Action #%d recorded - %d from (%d,%d) to (%d,%d)"),
-		*GetOwner()->GetName(), CurrentRoundRecording.Actions.Num(),
-		static_cast<int32>(Action), FromPos.X, FromPos.Y, ToPos.X, ToPos.Y);
+	UE_LOG(LogPuzzle, Verbose, TEXT("RetroCoherence [%s]: Recorded action %d: (%d,%d) -> (%d,%d)"),
+		*GetOwner()->GetName(), static_cast<int32>(Action),
+		FromPosition.X, FromPosition.Y, ToPosition.X, ToPosition.Y);
 }
 
-EPuzzleAction URetroCoherenceComponent::GetPreviousActionAtStep(int32 StepIndex) const
+void URetroCoherenceComponent::ClearRecording()
 {
-	if (!PreviousRoundRecording.Actions.IsValidIndex(StepIndex))
-	{
-		return EPuzzleAction::Wait;
-	}
-
-	return PreviousRoundRecording.Actions[StepIndex].Action;
-}
-
-void URetroCoherenceComponent::ClearAllRecordings()
-{
-	CurrentRoundRecording.Reset();
-	PreviousRoundRecording.Reset();
+	Recording.Reset();
 	bIsRecording = false;
 
-	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: All recordings cleared"), *GetOwner()->GetName());
+	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Recording cleared"), *GetOwner()->GetName());
+}
+
+EPuzzleAction URetroCoherenceComponent::GetActionAtStep(int32 Step) const
+{
+	if (Recording.Actions.IsValidIndex(Step))
+	{
+		return Recording.Actions[Step].Action;
+	}
+	return EPuzzleAction::Wait;
 }
