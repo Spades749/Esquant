@@ -38,8 +38,6 @@ protected:
 	virtual void BeginPlay() override;
 
 public:
-	// ─── Public API ───────────────────────────────────
-
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void RegisterPlayer(UGridMovementComponent* InPlayerMovement, URetroCoherenceComponent* InRetroCoherence);
 
@@ -159,7 +157,6 @@ private:
 	UFUNCTION()
 	void OnPlayerGridPositionChanged(FIntPoint NewPosition);
 
-	/** Appelé quand le joueur tombe dans le vide (pas de sol) */
 	UFUNCTION()
 	void OnPlayerFellToDeath();
 
@@ -177,7 +174,8 @@ private:
 	void TrySpawnClone();
 	void SpawnClone();
 	void DestroyClone();
-	void MoveClone();
+	/** Déplace le clone d'un step (direction + gravité). PAS de portails/plaques. */
+	void MoveCloneStep();
 
 	// ─── Camera Management ────────────────────────────
 

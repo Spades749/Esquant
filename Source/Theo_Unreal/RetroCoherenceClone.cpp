@@ -1,8 +1,6 @@
 // RetroCoherenceClone.cpp
-// Esquant - Implémentation du clone de rétro-cohérence.
-// Le clone ré-exécute les DIRECTIONS depuis sa propre position,
-// de manière instantanée (pas d'interpolation). La gravité logique
-// s'applique aussi au clone.
+// Esquant - Clone de rétro-cohérence.
+// Ré-exécute les DIRECTIONS depuis sa propre position, instantanément.
 
 #include "RetroCoherenceClone.h"
 #include "GridMovementComponent.h"
@@ -21,7 +19,6 @@ ARetroCoherenceClone::ARetroCoherenceClone()
 
 	GridMovement = CreateDefaultSubobject<UGridMovementComponent>(TEXT("GridMovement"));
 	GridMovement->bIsClone = true;
-	// Le clone utilise aussi la détection de gravité
 	GridMovement->bDetectFalling = true;
 }
 
@@ -34,8 +31,7 @@ void ARetroCoherenceClone::InitializeClone(APuzzleGrid* InGrid, FIntPoint StartP
 {
 	if (!InGrid)
 	{
-		UE_LOG(LogPuzzle, Error, TEXT("RetroCoherenceClone [%s]: InitializeClone called with null grid"),
-			*GetName());
+		UE_LOG(LogPuzzle, Error, TEXT("RetroCoherenceClone [%s]: InitializeClone called with null grid"), *GetName());
 		return;
 	}
 
@@ -56,12 +52,8 @@ bool ARetroCoherenceClone::ExecuteNextAction()
 
 bool ARetroCoherenceClone::ExecuteAction(EPuzzleAction Action, FIntPoint Destination)
 {
-	if (!GridMovement)
-	{
-		return false;
-	}
+	if (!GridMovement) return false;
 
-	// Si l'action est None, le clone ne fait rien
 	if (Action == EPuzzleAction::None)
 	{
 		if (!bHasFinishedActions)
@@ -69,12 +61,10 @@ bool ARetroCoherenceClone::ExecuteAction(EPuzzleAction Action, FIntPoint Destina
 			bHasFinishedActions = true;
 			OnFinishedActions.Broadcast();
 			BP_OnFinishedAllActions();
-			UE_LOG(LogPuzzle, Log, TEXT("RetroCoherenceClone [%s]: Finished all actions"), *GetName());
 		}
 		return false;
 	}
 
-	// Wait/Teleport → pas de mouvement physique
 	if (Action == EPuzzleAction::Wait || Action == EPuzzleAction::Teleport)
 	{
 		BP_OnActionExecuted(Action);
@@ -82,27 +72,20 @@ bool ARetroCoherenceClone::ExecuteAction(EPuzzleAction Action, FIntPoint Destina
 		return true;
 	}
 
-	// Exécuter le mouvement INSTANTANÉMENT depuis la position actuelle du clone.
-	// Utilise MoveInDirectionInstant qui calcule la destination depuis 
-	// la position actuelle du clone (pas la destination enregistrée du joueur).
+	// Mouvement instantané depuis la position actuelle du clone
 	GridMovement->MoveInDirectionInstant(Action);
 
-	// Appliquer la gravité logique au clone aussi
+	// Gravité logique
 	GridMovement->CheckAndApplyGravity();
-	// Pour le clone, la chute est instantanée — snap direct à la destination
 	if (GridMovement->IsFalling())
 	{
-		// Forcer la fin de la chute instantanément pour le clone
+		// Pour le clone, la chute est instantanée
 		const FIntPoint LandPos = GridMovement->GetGridPosition();
 		GridMovement->TeleportToPosition(LandPos);
 	}
 
 	BP_OnActionExecuted(Action);
 	CurrentActionIndex++;
-
-	UE_LOG(LogPuzzle, Verbose, TEXT("RetroCoherenceClone [%s]: Executed action %d -> (%d,%d)"),
-		*GetName(), static_cast<int32>(Action), 
-		GridMovement->GetGridPosition().X, GridMovement->GetGridPosition().Y);
 
 	return true;
 }
