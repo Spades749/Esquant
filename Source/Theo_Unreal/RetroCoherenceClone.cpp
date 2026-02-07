@@ -1,5 +1,8 @@
 // RetroCoherenceClone.cpp
 // Esquant - Implémentation du clone de rétro-cohérence.
+// Le clone ré-exécute les DIRECTIONS depuis sa propre position,
+// de manière instantanée (pas d'interpolation). La gravité logique
+// s'applique aussi au clone.
 
 #include "RetroCoherenceClone.h"
 #include "GridMovementComponent.h"
@@ -18,7 +21,8 @@ ARetroCoherenceClone::ARetroCoherenceClone()
 
 	GridMovement = CreateDefaultSubobject<UGridMovementComponent>(TEXT("GridMovement"));
 	GridMovement->bIsClone = true;
-	GridMovement->bDetectFalling = false;
+	// Le clone utilise aussi la détection de gravité
+	GridMovement->bDetectFalling = true;
 }
 
 void ARetroCoherenceClone::BeginPlay()
@@ -47,7 +51,6 @@ void ARetroCoherenceClone::InitializeClone(APuzzleGrid* InGrid, FIntPoint StartP
 
 bool ARetroCoherenceClone::ExecuteNextAction()
 {
-	// Déjà géré ailleurs - cette fonction n'est plus utilisée directement
 	return false;
 }
 
@@ -58,7 +61,7 @@ bool ARetroCoherenceClone::ExecuteAction(EPuzzleAction Action, FIntPoint Destina
 		return false;
 	}
 
-	// Si l'action est None, le clone ne fait rien (il a fini ses actions)
+	// Si l'action est None, le clone ne fait rien
 	if (Action == EPuzzleAction::None)
 	{
 		if (!bHasFinishedActions)
@@ -71,14 +74,35 @@ bool ARetroCoherenceClone::ExecuteAction(EPuzzleAction Action, FIntPoint Destina
 		return false;
 	}
 
-	// Téléporter directement à la destination (le clone suit l'enregistrement exact)
-	GridMovement->TeleportToPosition(Destination);
-	BP_OnActionExecuted(Action);
+	// Wait/Teleport → pas de mouvement physique
+	if (Action == EPuzzleAction::Wait || Action == EPuzzleAction::Teleport)
+	{
+		BP_OnActionExecuted(Action);
+		CurrentActionIndex++;
+		return true;
+	}
 
+	// Exécuter le mouvement INSTANTANÉMENT depuis la position actuelle du clone.
+	// Utilise MoveInDirectionInstant qui calcule la destination depuis 
+	// la position actuelle du clone (pas la destination enregistrée du joueur).
+	GridMovement->MoveInDirectionInstant(Action);
+
+	// Appliquer la gravité logique au clone aussi
+	GridMovement->CheckAndApplyGravity();
+	// Pour le clone, la chute est instantanée — snap direct à la destination
+	if (GridMovement->IsFalling())
+	{
+		// Forcer la fin de la chute instantanément pour le clone
+		const FIntPoint LandPos = GridMovement->GetGridPosition();
+		GridMovement->TeleportToPosition(LandPos);
+	}
+
+	BP_OnActionExecuted(Action);
 	CurrentActionIndex++;
 
 	UE_LOG(LogPuzzle, Verbose, TEXT("RetroCoherenceClone [%s]: Executed action %d -> (%d,%d)"),
-		*GetName(), static_cast<int32>(Action), Destination.X, Destination.Y);
+		*GetName(), static_cast<int32>(Action), 
+		GridMovement->GetGridPosition().X, GridMovement->GetGridPosition().Y);
 
 	return true;
 }

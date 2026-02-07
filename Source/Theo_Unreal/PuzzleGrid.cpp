@@ -4,6 +4,8 @@
 
 #include "PuzzleGrid.h"
 #include "Ladder.h"
+#include "PuzzlePlatform.h"
+#include "Bridge.h"
 #include "DrawDebugHelpers.h"
 
 // ─── Static data ─────────────────────────────────
@@ -36,8 +38,8 @@ void APuzzleGrid::BeginPlay()
 		DrawDebugGrid();
 	}
 
-	UE_LOG(LogPuzzle, Log, TEXT("PuzzleGrid [%s]: Ready (CellSize=%.0f, Ladders=%d)"), 
-		*GetName(), CellSize, Ladders.Num());
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleGrid [%s]: Ready (CellSize=%.0f, Ladders=%d, Platforms=%d, Bridges=%d)"), 
+		*GetName(), CellSize, Ladders.Num(), Platforms.Num(), Bridges.Num());
 }
 
 void APuzzleGrid::OnConstruction(const FTransform& Transform)
@@ -51,8 +53,6 @@ FVector APuzzleGrid::GridToWorld(FIntPoint GridPos) const
 {
 	const FVector Origin = GetActorLocation();
 
-	// Grid X → World X, Grid Y → World Z (side-view)
-	// Retourne le CENTRE de la cellule
 	return FVector(
 		Origin.X + (static_cast<float>(GridPos.X) * CellSize) + (CellSize * 0.5f),
 		Origin.Y,
@@ -64,8 +64,6 @@ FVector APuzzleGrid::GridToWorldFloor(FIntPoint GridPos, float ZOffset) const
 {
 	const FVector Origin = GetActorLocation();
 
-	// Grid X → World X, Grid Y → World Z (side-view)
-	// Retourne le BAS de la cellule (Z = base de la cellule + offset)
 	return FVector(
 		Origin.X + (static_cast<float>(GridPos.X) * CellSize) + (CellSize * 0.5f),
 		Origin.Y,
@@ -80,7 +78,7 @@ FIntPoint APuzzleGrid::WorldToGrid(FVector WorldPos) const
 
 	return FIntPoint(
 		FMath::FloorToInt32(Local.X / CellSize),
-		FMath::FloorToInt32(Local.Z / CellSize)
+		FMath::RoundToInt32(Local.Z / CellSize)
 	);
 }
 
@@ -108,12 +106,11 @@ bool APuzzleGrid::HasLadderAt(FIntPoint Position) const
 
 FIntPoint APuzzleGrid::GetLadderTopDestination(FIntPoint FromPosition) const
 {
-	// Monter jusqu'à la dernière échelle de la colonne
 	FIntPoint Current = FromPosition;
 	
 	while (true)
 	{
-		FIntPoint Next = Current + FIntPoint(0, 1); // Une case au-dessus
+		FIntPoint Next = Current + FIntPoint(0, 1);
 		if (HasLadderAt(Next))
 		{
 			Current = Next;
@@ -129,12 +126,11 @@ FIntPoint APuzzleGrid::GetLadderTopDestination(FIntPoint FromPosition) const
 
 FIntPoint APuzzleGrid::GetLadderBottomDestination(FIntPoint FromPosition) const
 {
-	// Descendre jusqu'à la première échelle de la colonne
 	FIntPoint Current = FromPosition;
 	
 	while (true)
 	{
-		FIntPoint Next = Current + FIntPoint(0, -1); // Une case en-dessous
+		FIntPoint Next = Current + FIntPoint(0, -1);
 		if (HasLadderAt(Next))
 		{
 			Current = Next;
@@ -146,6 +142,60 @@ FIntPoint APuzzleGrid::GetLadderBottomDestination(FIntPoint FromPosition) const
 	}
 	
 	return Current;
+}
+
+// ─── Plateformes / Gravité ───────────────────────
+
+bool APuzzleGrid::HasGroundAt(FIntPoint Position) const
+{
+	// Vérifier les plateformes statiques
+	for (const APuzzlePlatform* Platform : Platforms)
+	{
+		if (IsValid(Platform) && Platform->GetGridPosition() == Position)
+		{
+			return true;
+		}
+	}
+
+	// Vérifier les ponts actifs
+	for (const ABridge* Bridge : Bridges)
+	{
+		if (IsValid(Bridge) && Bridge->IsActive() && Bridge->GetGridPosition() == Position)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+FIntPoint APuzzleGrid::FindLandingPosition(FIntPoint Position) const
+{
+	// Si la case actuelle a un sol, pas de chute
+	if (HasGroundAt(Position))
+	{
+		return Position;
+	}
+
+	// Descendre case par case (max 50 pour éviter boucle infinie)
+	FIntPoint Current = Position;
+	for (int32 i = 0; i < 50; ++i)
+	{
+		Current.Y -= 1;
+
+		if (Current.Y < 0)
+		{
+			// Tombé en dessous de la grille → chute infinie (mort)
+			return FIntPoint(-1, -1);
+		}
+
+		if (HasGroundAt(Current))
+		{
+			return Current;
+		}
+	}
+
+	return FIntPoint(-1, -1);
 }
 
 // ─── Debug Drawing ───────────────────────────────
@@ -165,17 +215,22 @@ void APuzzleGrid::DrawDebugGrid() const
 			const FIntPoint Pos(X, Y);
 			const FVector Center = GridToWorld(Pos);
 
-			// Couleur selon si échelle ou non
-			const FColor CellColor = HasLadderAt(Pos) ? FColor::Yellow : FColor::Cyan;
+			FColor CellColor = FColor::Cyan;
+			if (HasLadderAt(Pos))
+			{
+				CellColor = FColor::Yellow;
+			}
+			else if (HasGroundAt(Pos))
+			{
+				CellColor = FColor::Green;
+			}
 
-			// Draw cell outline
 			DrawDebugBox(
 				World, Center,
 				FVector(HalfCell, 2.0f, HalfCell),
 				CellColor, false, Duration, 0, 1.0f
 			);
 
-			// Draw coordinates text
 			const FString CellText = FString::Printf(TEXT("%d,%d"), X, Y);
 			DrawDebugString(
 				World,
@@ -185,7 +240,6 @@ void APuzzleGrid::DrawDebugGrid() const
 		}
 	}
 
-	// Draw grid origin marker
 	const FVector OriginPos = GetActorLocation();
 	DrawDebugSphere(World, OriginPos, 15.0f, 8, FColor::Yellow, false, Duration, 0, 3.0f);
 	DrawDebugString(World, OriginPos + FVector(0, -5, 30), TEXT("GRID ORIGIN (0,0)"), nullptr, FColor::Yellow, Duration);

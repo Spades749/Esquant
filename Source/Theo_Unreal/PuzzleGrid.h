@@ -2,6 +2,7 @@
 // Esquant - Grille de puzzle pour le système de déplacement case par case.
 // Gère la conversion coordonnées grille <-> monde.
 // Gère les échelles pour le mouvement vertical.
+// Gère la détection de plateformes pour la gravité logique.
 // Pour le side-view : Grid X = World X (horizontal), Grid Y = World Z (vertical).
 
 #pragma once
@@ -12,6 +13,8 @@
 #include "PuzzleGrid.generated.h"
 
 class ALadder;
+class APuzzlePlatform;
+class ABridge;
 
 UCLASS(BlueprintType)
 class THEO_UNREAL_API APuzzleGrid : public AActor
@@ -30,6 +33,14 @@ public:
 	/** Liste des échelles dans ce puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Config")
 	TArray<TObjectPtr<ALadder>> Ladders;
+
+	/** Liste des plateformes dans ce puzzle (pour la détection de gravité) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Config")
+	TArray<TObjectPtr<APuzzlePlatform>> Platforms;
+
+	/** Liste des ponts dans ce puzzle (comptent comme sol quand actifs) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Config")
+	TArray<TObjectPtr<ABridge>> Bridges;
 
 	// ─── Utilitaires de grille ───────────────────
 
@@ -77,6 +88,24 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Grid|Ladder")
 	FIntPoint GetLadderBottomDestination(FIntPoint FromPosition) const;
+
+	// ─── Plateformes / Gravité ───────────────────
+
+	/**
+	 * Vérifie s'il y a un sol à cette position (plateforme ou pont actif).
+	 * Utilisé par le système de gravité logique.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Grid|Platform")
+	bool HasGroundAt(FIntPoint Position) const;
+
+	/**
+	 * Trouve la position d'atterrissage en dessous d'une position donnée.
+	 * Descend jusqu'à trouver une case avec un sol (plateforme ou pont actif).
+	 * @param Position Position de départ (la case où on est)
+	 * @return Position avec un sol, ou (-1,-1) si aucun sol trouvé (chute infinie)
+	 */
+	UFUNCTION(BlueprintPure, Category = "Grid|Platform")
+	FIntPoint FindLandingPosition(FIntPoint Position) const;
 
 	// ─── Debug ───────────────────────────────────
 

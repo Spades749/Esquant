@@ -1,12 +1,5 @@
 // PuzzleRoomManager.h
 // Esquant - Orchestrateur du puzzle de rétro-cohérence.
-// 
-// Gameplay HSR-like :
-// - Clone apparaît après X steps et rejoue les X premières actions UNE FOIS
-// - Joueur ET clone interagissent avec les éléments (portails, plaques)
-// - Mort par : collision avec clone OU spikes
-// - Reset complet du puzzle à la mort
-// - Victoire en atteignant le sanctuaire
 
 #pragma once
 
@@ -47,31 +40,24 @@ protected:
 public:
 	// ─── Public API ───────────────────────────────────
 
-	/** Enregistre les composants du joueur */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void RegisterPlayer(UGridMovementComponent* InPlayerMovement, URetroCoherenceComponent* InRetroCoherence);
 
-	/** Démarre le puzzle avec transition caméra */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void StartPuzzle();
 
-	/** Démarre le puzzle immédiatement (sans transition) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void StartPuzzleImmediate();
 
-	/** Reset complet du puzzle (appelé à la mort) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void ResetPuzzle();
 
-	/** Quitte le puzzle */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void ExitPuzzle();
 
-	/** Demande un mouvement du joueur */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void RequestPlayerMove(EPuzzleAction Direction);
 
-	/** Appelé quand le joueur meurt (spikes ou collision clone) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void OnPlayerDeath();
 
@@ -150,7 +136,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
 	FIntPoint PlayerSpawnPosition = FIntPoint(0, 0);
 
-	/** Nombre de steps avant que le clone n'apparaisse (et nombre d'actions enregistrées) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config", meta = (ClampMin = "1"))
 	int32 StepsBeforeClone = 10;
 
@@ -174,9 +159,13 @@ private:
 	UFUNCTION()
 	void OnPlayerGridPositionChanged(FIntPoint NewPosition);
 
+	/** Appelé quand le joueur tombe dans le vide (pas de sol) */
+	UFUNCTION()
+	void OnPlayerFellToDeath();
+
 	void ProcessStepResult();
 
-	// ─── Element Checks (pour un acteur donné) ────────
+	// ─── Element Checks ──────────────────────────────
 
 	void CheckPortalsForActor(AActor* Actor, UGridMovementComponent* Movement);
 	void UpdatePressurePlatesForActor(AActor* Actor, FIntPoint CurrentPos, FIntPoint PreviousPos);
@@ -221,8 +210,7 @@ private:
 
 	EPuzzlePhase CurrentPhase = EPuzzlePhase::Idle;
 	int32 CurrentStep = 0;
-	int32 CloneStep = 0; // Step du clone (indépendant du joueur)
+	int32 CloneStep = 0;
 
-	// Tracking des positions pour les plaques de pression
 	TMap<AActor*, FIntPoint> PreviousPositions;
 };
