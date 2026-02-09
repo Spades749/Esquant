@@ -631,6 +631,9 @@ void APuzzleRoomManager::MoveCloneStep()
 	ActiveClone->ExecuteAction(CloneAction, CloneDestination);
 	CloneStep++;
 
+	// Broadcast pour l'UI du bandeau d'actions
+	OnCloneStepAdvanced.Broadcast(CloneStep - 1, CloneAction);
+
 	UE_LOG(LogPuzzle, Verbose, TEXT("PuzzleRoomManager: Clone executed step %d -> (%d,%d)"),
 		CloneStep - 1, ActiveClone->GetGridPosition().X, ActiveClone->GetGridPosition().Y);
 }

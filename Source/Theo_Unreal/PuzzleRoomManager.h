@@ -35,6 +35,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnPlayerDied);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCloneSpawned);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPuzzleBegun, int32, PuzzleIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPuzzleEnded, int32, PuzzleIndex);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCloneStepAdvanced, int32, CloneStepIndex, EPuzzleAction, Action);
 
 UCLASS()
 class THEO_UNREAL_API APuzzleRoomManager : public AActor
@@ -108,6 +109,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
 	bool HasNextPuzzle() const { return (CurrentPuzzleIndex + 1) < PuzzleRooms.Num(); }
 
+	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
+	int32 GetCloneStep() const { return CloneStep; }
+
 	/** Retourne la config du puzzle actif (nullptr si aucun puzzle actif) */
 	const FPuzzleRoomConfig* GetCurrentRoomConfig() const;
 
@@ -138,6 +142,10 @@ public:
 	/** Déclenché quand un puzzle se termine (avant transition caméra retour) */
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnPuzzleEnded OnPuzzleEnded;
+
+	/** Déclenché quand le clone avance d'un step (pour l'UI) */
+	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
+	FOnCloneStepAdvanced OnCloneStepAdvanced;
 
 protected:
 	// ─── Blueprint Events ─────────────────────────────

@@ -10,6 +10,9 @@
 #include "PuzzleTypes.h"
 #include "RetroCoherenceComponent.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnActionRecorded, EPuzzleAction, Action, int32, ActionIndex);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRecordingCleared);
+
 UCLASS(ClassGroup = (Puzzle), meta = (BlueprintSpawnableComponent))
 class THEO_UNREAL_API URetroCoherenceComponent : public UActorComponent
 {
@@ -76,6 +79,16 @@ public:
 	/** Définir le nombre max d'actions à enregistrer */
 	UFUNCTION(BlueprintCallable, Category = "RetroCoherence")
 	void SetMaxRecordedActions(int32 NewMax) { MaxRecordedActions = FMath::Max(1, NewMax); }
+
+	// ─── Events ───────────────────────────────────
+
+	/** Broadcast quand une action est enregistrée (pour l'UI) */
+	UPROPERTY(BlueprintAssignable, Category = "RetroCoherence|Events")
+	FOnActionRecorded OnActionRecorded;
+
+	/** Broadcast quand l'enregistrement est effacé (reset) */
+	UPROPERTY(BlueprintAssignable, Category = "RetroCoherence|Events")
+	FOnRecordingCleared OnRecordingCleared;
 
 protected:
 	/** Nombre maximum d'actions à enregistrer */

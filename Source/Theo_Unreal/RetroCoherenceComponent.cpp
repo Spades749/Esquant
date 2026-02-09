@@ -43,7 +43,11 @@ void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint From
 		return;
 	}
 
+	const int32 NewIndex = Recording.Actions.Num();
 	Recording.Actions.Add(FRecordedAction(Action, FromPosition, ToPosition));
+
+	// Broadcast pour l'UI
+	OnActionRecorded.Broadcast(Action, NewIndex);
 
 	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Recorded action %d/%d: %d (%d,%d) -> (%d,%d)"),
 		*GetOwner()->GetName(), 
@@ -57,6 +61,8 @@ void URetroCoherenceComponent::ClearRecording()
 {
 	Recording.Reset();
 	bIsRecording = false;
+
+	OnRecordingCleared.Broadcast();
 
 	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Recording cleared"), *GetOwner()->GetName());
 }
