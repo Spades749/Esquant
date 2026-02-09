@@ -1,5 +1,5 @@
 // PuzzleTypes.h
-// Esquant - Types partagés pour le système de puzzle
+// Esquant - Types partagés pour le système de puzzle.
 // Structs et enums utilisés par la grille, les plaques, portails et la rétro-cohérence.
 
 #pragma once
@@ -9,6 +9,18 @@
 
 // Log category for all puzzle systems
 DECLARE_LOG_CATEGORY_EXTERN(LogPuzzle, Log, All);
+
+// ─────────────────────────────────────────────
+// Forward Declarations
+// ─────────────────────────────────────────────
+
+class APuzzleGrid;
+class APressurePlate;
+class APortal;
+class ABridge;
+class ASpikes;
+class ASanctuary;
+class APuzzleCamera;
 
 // ─────────────────────────────────────────────
 // Enums
@@ -69,6 +81,17 @@ enum class EPlateColor : uint8
 	Green
 };
 
+/** Comportement à la fin d'un puzzle quand un suivant existe */
+UENUM(BlueprintType)
+enum class EPuzzleTransitionMode : uint8
+{
+	/** Retour au TPS entre les puzzles (le joueur explore avant d'entrer dans la zone suivante) */
+	ReturnToTPS    UMETA(DisplayName = "Return to TPS"),
+	
+	/** Enchaînement direct vers le puzzle suivant (pas de retour au TPS) */
+	ChainToNext    UMETA(DisplayName = "Chain to Next Puzzle")
+};
+
 // ─────────────────────────────────────────────
 // Structs
 // ─────────────────────────────────────────────
@@ -122,5 +145,70 @@ struct FCloneRecording
 	bool IsValid() const
 	{
 		return Actions.Num() > 0;
+	}
+};
+
+/**
+ * Configuration d'une salle de puzzle individuelle.
+ * Chaque entrée dans le PuzzleRoomManager représente un puzzle complet
+ * avec sa propre grille, éléments, caméra et configuration.
+ */
+USTRUCT(BlueprintType)
+struct FPuzzleRoomConfig
+{
+	GENERATED_BODY()
+
+	/** Nom de la salle (pour le debug et l'UI) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	FString RoomName = TEXT("Unnamed Room");
+
+	/** Grille associée à ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TObjectPtr<APuzzleGrid> Grid = nullptr;
+
+	/** Plaques de pression de ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TArray<TObjectPtr<APressurePlate>> PressurePlates;
+
+	/** Portails de ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TArray<TObjectPtr<APortal>> Portals;
+
+	/** Ponts de ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TArray<TObjectPtr<ABridge>> Bridges;
+
+	/** Zones de spikes de ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TArray<TObjectPtr<ASpikes>> SpikeZones;
+
+	/** Sanctuaire (objectif) de ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TObjectPtr<ASanctuary> Sanctuary = nullptr;
+
+	/** Position de spawn du joueur sur la grille */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	FIntPoint PlayerSpawnPosition = FIntPoint(0, 0);
+
+	/** Nombre de steps avant l'apparition du clone */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config", meta = (ClampMin = "1"))
+	int32 StepsBeforeClone = 10;
+
+	/** Caméra du puzzle (optionnel — si nullptr, pas de transition caméra) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	TObjectPtr<APuzzleCamera> PuzzleCamera = nullptr;
+
+	/** Durée de la transition caméra */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	float CameraTransitionDuration = 1.5f;
+
+	/** Mode de transition à la fin de ce puzzle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
+	EPuzzleTransitionMode TransitionMode = EPuzzleTransitionMode::ReturnToTPS;
+
+	/** Vérifie si la config est valide (a au moins une grille et un sanctuaire) */
+	bool IsValid() const
+	{
+		return Grid != nullptr && Sanctuary != nullptr;
 	}
 };
