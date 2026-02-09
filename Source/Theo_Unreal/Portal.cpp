@@ -190,6 +190,12 @@ FIntPoint APortal::GetDestinationPosition() const
 	return PairedPortal ? PairedPortal->GridPosition : GridPosition;
 }
 
+void APortal::NotifyTeleportFeedback(AActor* Traveler)
+{
+	BP_OnTeleport(Traveler);
+	OnTeleport.Broadcast(this, Traveler);
+}
+
 // ─── ITriggerableInterface ───────────────────────
 
 void APortal::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator)

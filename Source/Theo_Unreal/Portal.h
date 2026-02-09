@@ -97,6 +97,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Portal")
 	FORCEINLINE bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
 
+	/** 
+	 * Déclenche les feedbacks visuels/audio de téléportation sans désactiver le portail.
+	 * Utilisé par le PuzzleRoomManager pour les swaps simultanés joueur/clone.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Portal")
+	void NotifyTeleportFeedback(AActor* Traveler);
+
 	// ─── ITriggerableInterface ───────────────────
 
 	virtual void OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator) override;

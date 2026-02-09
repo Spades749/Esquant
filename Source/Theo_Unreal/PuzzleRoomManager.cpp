@@ -6,7 +6,7 @@
 // 2. OnPlayerMoveCompleted() → ProcessStepResult()
 // 3. ProcessStepResult() :
 //    a. Déplacer le clone
-//    b. Portails pour joueur ET clone (simultanément, avant collision check)
+//    b. Portails simultanés (swap si joueur et clone sur paire opposée)
 //    c. Gravité post-portail
 //    d. Spikes check
 //    e. Plaques de pression
@@ -230,30 +230,13 @@ void APuzzleRoomManager::ProcessStepResult()
 	if (ActiveClone && !ActiveClone->HasFinishedAllActions())
 	{
 		ClonePrevPos = ActiveClone->GetGridPosition();
-		MoveCloneStep(); // Déplace le clone (direction + gravité), PAS de portails/plaques ici
+		MoveCloneStep();
 	}
 
-	// ─── 2. Portails SIMULTANÉS (joueur ET clone en même temps) ───
-	// Dans HSR, si le joueur et le clone arrivent sur le même portail,
-	// ils sont tous les deux téléportés — pas de collision sur le portail.
-	// On traite les portails pour les deux AVANT le check de collision.
-	CheckPortalsForActor(PlayerMovement->GetOwner(), PlayerMovement);
-	
-	if (ActiveClone && !ActiveClone->HasFinishedAllActions())
-	{
-		CheckPortalsForActor(ActiveClone, ActiveClone->GridMovement);
-
-		// Gravité post-portail pour le clone
-		if (ActiveClone->GridMovement)
-		{
-			ActiveClone->GridMovement->CheckAndApplyGravity();
-			if (ActiveClone->GridMovement->IsFalling())
-			{
-				const FIntPoint LandPos = ActiveClone->GridMovement->GetGridPosition();
-				ActiveClone->GridMovement->TeleportToPosition(LandPos);
-			}
-		}
-	}
+	// ─── 2. Portails SIMULTANÉS (joueur ET clone) ─────────
+	// Gère le swap quand joueur et clone sont sur une paire de portails opposés,
+	// et la collision si les deux sont sur le même portail.
+	ProcessPortalsSimultaneous();
 
 	// ─── 3. Spikes check (après portails + gravité) ───────
 	if (Grid && Grid->HasSpikesAt(PlayerMovement->GetGridPosition()))
@@ -276,8 +259,6 @@ void APuzzleRoomManager::ProcessStepResult()
 	}
 
 	// ─── 5. Collision avec clone ──────────────────────────
-	// Vérifié APRÈS les portails, donc si les deux ont été téléportés,
-	// ils ne collisionnent pas sur la case du portail.
 	CheckCloneCollision();
 
 	// ─── 6. Victoire ? ────────────────────────────────────
@@ -298,6 +279,117 @@ void APuzzleRoomManager::ProcessStepResult()
 	TrySpawnClone();
 
 	UE_LOG(LogPuzzle, Verbose, TEXT("PuzzleRoomManager: Step %d completed"), CurrentStep);
+}
+
+// ─── Portal Processing (Simultaneous) ───────────
+
+void APuzzleRoomManager::ProcessPortalsSimultaneous()
+{
+	if (!PlayerMovement) return;
+
+	const FIntPoint PlayerPos = PlayerMovement->GetGridPosition();
+	APortal* PlayerPortal = FindActivePortalAtPosition(PlayerPos);
+
+	// --- Pas de clone actif ou clone terminé → traitement simple du joueur ---
+	const bool bCloneActive = ActiveClone && !ActiveClone->HasFinishedAllActions();
+	if (!bCloneActive)
+	{
+		if (PlayerPortal)
+		{
+			const FIntPoint Dest = PlayerPortal->TeleportActor(PlayerMovement->GetOwner());
+			if (Dest != PlayerPos)
+			{
+				PlayerMovement->TeleportToPosition(Dest);
+				PreviousPositions.FindOrAdd(PlayerMovement->GetOwner()) = Dest;
+			}
+		}
+		return;
+	}
+
+	const FIntPoint ClonePos = ActiveClone->GetGridPosition();
+	APortal* ClonePortal = FindActivePortalAtPosition(ClonePos);
+
+	// --- Cas : les deux sont sur la MÊME case ---
+	// La collision sera détectée dans CheckCloneCollision, on ne téléporte personne.
+	if (PlayerPos == ClonePos)
+	{
+		return;
+	}
+
+	// --- Cas SWAP : joueur sur portail A, clone sur portail B, A et B sont jumelés ---
+	if (PlayerPortal && ClonePortal
+		&& PlayerPortal->PairedPortal == ClonePortal
+		&& ClonePortal->PairedPortal == PlayerPortal)
+	{
+		// Swap simultané : on intervertit les positions
+		const FIntPoint PlayerDest = ClonePos;
+		const FIntPoint CloneDest = PlayerPos;
+
+		UE_LOG(LogPuzzle, Log,
+			TEXT("PuzzleRoomManager: SIMULTANEOUS SWAP - Player (%d,%d)->(%d,%d), Clone (%d,%d)->(%d,%d)"),
+			PlayerPos.X, PlayerPos.Y, PlayerDest.X, PlayerDest.Y,
+			ClonePos.X, ClonePos.Y, CloneDest.X, CloneDest.Y);
+
+		// Téléporter les deux simultanément
+		PlayerMovement->TeleportToPosition(PlayerDest);
+		PreviousPositions.FindOrAdd(PlayerMovement->GetOwner()) = PlayerDest;
+
+		ActiveClone->GridMovement->TeleportToPosition(CloneDest);
+		PreviousPositions.FindOrAdd(ActiveClone) = CloneDest;
+
+		// Feedback des portails (sans désactiver via TeleportActor)
+		PlayerPortal->NotifyTeleportFeedback(PlayerMovement->GetOwner());
+		ClonePortal->NotifyTeleportFeedback(ActiveClone);
+
+		// Désactiver la paire après le swap
+		PlayerPortal->DeactivatePair();
+
+		// Gravité post-portail pour les deux
+		PlayerMovement->CheckAndApplyGravity();
+		if (PlayerMovement->IsFalling())
+		{
+			PlayerMovement->TeleportToPosition(PlayerMovement->GetGridPosition());
+		}
+
+		ActiveClone->GridMovement->CheckAndApplyGravity();
+		if (ActiveClone->GridMovement->IsFalling())
+		{
+			ActiveClone->GridMovement->TeleportToPosition(ActiveClone->GridMovement->GetGridPosition());
+		}
+
+		return;
+	}
+
+	// --- Cas standard : traitement indépendant (pas sur la même paire) ---
+	if (PlayerPortal)
+	{
+		const FIntPoint Dest = PlayerPortal->TeleportActor(PlayerMovement->GetOwner());
+		if (Dest != PlayerPos)
+		{
+			PlayerMovement->TeleportToPosition(Dest);
+			PreviousPositions.FindOrAdd(PlayerMovement->GetOwner()) = Dest;
+		}
+	}
+
+	if (ClonePortal)
+	{
+		const FIntPoint Dest = ClonePortal->TeleportActor(ActiveClone);
+		if (Dest != ClonePos)
+		{
+			ActiveClone->GridMovement->TeleportToPosition(Dest);
+			PreviousPositions.FindOrAdd(ActiveClone) = Dest;
+		}
+	}
+
+	// Gravité post-portail pour le clone
+	if (ActiveClone && ActiveClone->GridMovement)
+	{
+		ActiveClone->GridMovement->CheckAndApplyGravity();
+		if (ActiveClone->GridMovement->IsFalling())
+		{
+			ActiveClone->GridMovement->TeleportToPosition(ActiveClone->GridMovement->GetGridPosition());
+		}
+	}
 }
 
 // ─── Element Checks ──────────────────────────────

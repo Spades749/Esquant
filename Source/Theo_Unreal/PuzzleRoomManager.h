@@ -164,6 +164,9 @@ private:
 
 	// ─── Element Checks ──────────────────────────────
 
+	/** Gère la téléportation simultanée joueur/clone (swap sur paire de portails) */
+	void ProcessPortalsSimultaneous();
+
 	void CheckPortalsForActor(AActor* Actor, UGridMovementComponent* Movement);
 	void UpdatePressurePlatesForActor(AActor* Actor, FIntPoint CurrentPos, FIntPoint PreviousPos);
 	void CheckCloneCollision();

@@ -1,6 +1,6 @@
 // PressurePlate.cpp
 // Esquant - Implémentation de la plaque de pression.
-// OneShot : active une fois quand on passe dessus (pour réactiver les portails)
+// OneShot : active à chaque passage (re-triggerable quand on quitte la plaque)
 // Hold : active/désactive selon présence (pour les ponts)
 
 #include "PressurePlate.h"
@@ -57,7 +57,7 @@ void APressurePlate::OnActorEnter(AActor* Actor)
 
 	if (PlateType == EPlateType::OneShot)
 	{
-		// OneShot : déclenche une seule fois
+		// OneShot : déclenche à chaque passage (re-triggerable après exit)
 		if (!bHasBeenTriggered)
 		{
 			bHasBeenTriggered = true;
@@ -91,9 +91,18 @@ void APressurePlate::OnActorExit(AActor* Actor)
 		OccupantCount--;
 	}
 
-	// OneShot : ne désactive jamais
 	if (PlateType == EPlateType::OneShot)
 	{
+		// OneShot : reset le flag quand plus personne n'est dessus,
+		// afin de permettre une réactivation au prochain passage.
+		if (OccupantCount <= 0)
+		{
+			bHasBeenTriggered = false;
+			DeactivatePlate();
+
+			UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s] at (%d,%d): OneShot RESET (ready to re-trigger)"),
+				*GetName(), GridPosition.X, GridPosition.Y);
+		}
 		return;
 	}
 
