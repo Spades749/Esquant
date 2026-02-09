@@ -13,16 +13,16 @@ UInventoryComponent::UInventoryComponent()
 	// ...
 }
 
-void UInventoryComponent::AddItem(FItemData item)
+void UInventoryComponent::AddItem(FInventoryItemData item)
 {
 	Items.Add(item);
 }
 
-void UInventoryComponent::RemoveItem(FItemData item)
+void UInventoryComponent::RemoveItem(FName itemID)
 {
 	for (int32 i = Items.Num() - 1; i >= 0; i--)
 	{
-		if (Items[i].ItemID == item.ItemID)
+		if (Items[i].ItemID == itemID)
 		{
 			Items.RemoveAt(i);
 			break;
@@ -30,11 +30,11 @@ void UInventoryComponent::RemoveItem(FItemData item)
 	}
 }
 
-bool UInventoryComponent::HasItem(FItemData item)
+bool UInventoryComponent::HasItem(FName itemID)
 {
 	for (auto& It : Items)
 	{
-		if (It.ItemID == item.ItemID)
+		if (It.ItemID == itemID)
 		{
 			return true;
 		}

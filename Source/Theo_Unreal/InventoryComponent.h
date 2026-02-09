@@ -7,16 +7,15 @@
 #include "InventoryComponent.generated.h"
 
 USTRUCT(BlueprintType)
-struct FItemData
+struct FInventoryItemData
 {
 	GENERATED_BODY()
 	
-	UPROPERTY(BlueprintReadWrite, Category = "ItemData")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItemData")
 	FName ItemID;
 	
-	UPROPERTY(BlueprintReadWrite, Category = "ItemData")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItemData")
 	FString ItemName;	
-
 };
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -29,20 +28,20 @@ public:
 	UInventoryComponent();
 
 	UFUNCTION(BlueprintCallable)
-	void AddItem (FItemData item);
+	void AddItem (FInventoryItemData item);
 	
 	UFUNCTION(BlueprintCallable)
-	void RemoveItem (FItemData item);
+	void RemoveItem (FName itemID);
 	
 	UFUNCTION(BlueprintCallable)
-	bool HasItem (FItemData item);
+	bool HasItem (FName itemID);
 	
 protected:
 	// Called when the game starts
 	virtual void BeginPlay() override;
 	
 	UPROPERTY(BlueprintReadWrite, Category = "ItemInventory")
-	TArray<FItemData> Items;
+	TArray<FInventoryItemData> Items;
 
 public:	
 	// Called every frame
