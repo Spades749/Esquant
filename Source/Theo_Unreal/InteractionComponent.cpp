@@ -3,6 +3,7 @@
 
 #include "InteractionComponent.h"
 #include "InteractableInterface.h"
+#include "RecordingComponent.h"
 
 // Sets default values for this component's properties
 UInteractionComponent::UInteractionComponent()
@@ -31,18 +32,27 @@ void UInteractionComponent::TryInteract()
 	AActor* Owner = GetOwner();
 	if (!Owner) return;
 	
-	FVector Start = Owner -> GetActorLocation();
-	FVector End = Start + Owner -> GetActorForwardVector() * InteractionRange;
+	FVector Start = Owner->GetActorLocation();
+	FVector End = Start + Owner->GetActorForwardVector() * InteractionRange;
 	
 	FHitResult Hit;
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(Owner);
 	
-	if (GetWorld() -> LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
 		if (Hit.GetActor() &&
 			Hit.GetActor()->Implements<UInteractableInterface>())
 		{
+			// NOUVEAU : Stocke l'acteur avec lequel on interagit
+			LastInteractedActor = Hit.GetActor();
+			
+			// NOUVEAU : Notifie le RecordingComponent si présent
+			if (URecordingComponent* RecordingComp = Owner->FindComponentByClass<URecordingComponent>())
+			{
+				RecordingComp->RecordInteraction(LastInteractedActor);
+			}
+			
 			IInteractableInterface::Execute_Interact(Hit.GetActor(), Owner);
 			LastInteractionTime = GetWorld()->TimeSeconds;
 		}

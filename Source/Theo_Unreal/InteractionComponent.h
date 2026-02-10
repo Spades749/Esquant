@@ -26,11 +26,18 @@ protected:
 	UPROPERTY(EditAnywhere,BlueprintReadOnly,Category = "Interaction")
 	float Cooldown = 1.f;
 
-
 public:	
 	// Called every frame
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+	// Accesseur pour le dernier acteur avec lequel on a interagi
+	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	AActor* GetLastInteractedActor() const { return LastInteractedActor; }
+
 private :
 	float LastInteractionTime = -100.f;
+
+	// NOUVEAU : Stocke le dernier acteur avec lequel on a interagi
+	UPROPERTY()
+	AActor* LastInteractedActor = nullptr;
 };
