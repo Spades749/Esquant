@@ -79,6 +79,8 @@ public:
 	// Accesseur pour les snapshots (utilisé par le clone)
 	const TArray<FPlayerSnapshot>& GetSnapshots() const { return Snapshots; }
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Recording")
+	bool bIsRecording = true;
 protected:
 	virtual void BeginPlay() override;
 
@@ -95,8 +97,6 @@ private:
 	float TimeSinceLastRecord = 0.f;
 
 	// Est-ce qu'on enregistre actuellement ?
-	UPROPERTY(EditAnywhere, Category = "Recording")
-	bool bIsRecording = true;
 
 	// Temps de jeu au début de l'enregistrement
 	float RecordingStartTime = 0.f;

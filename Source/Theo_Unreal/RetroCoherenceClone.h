@@ -92,9 +92,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> SceneRoot;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> CloneMesh;
-
 private:
 	/** Index de la prochaine action à exécuter */
 	int32 CurrentActionIndex = 0;

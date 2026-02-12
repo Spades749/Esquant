@@ -13,10 +13,6 @@ ARetroCoherenceClone::ARetroCoherenceClone()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	RootComponent = SceneRoot;
 
-	CloneMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CloneMesh"));
-	CloneMesh->SetupAttachment(SceneRoot);
-	CloneMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
 	GridMovement = CreateDefaultSubobject<UGridMovementComponent>(TEXT("GridMovement"));
 	GridMovement->bIsClone = true;
 	GridMovement->bDetectFalling = true;
