@@ -32,9 +32,9 @@ void UInventoryComponent::RemoveItem(FName itemID)
 
 bool UInventoryComponent::HasItem(FName itemID)
 {
-	for (auto& It : Items)
+	for (int32 i = Items.Num() - 1; i >= 0; i--)
 	{
-		if (It.ItemID == itemID)
+		if (Items[i].ItemID == itemID)
 		{
 			return true;
 		}
