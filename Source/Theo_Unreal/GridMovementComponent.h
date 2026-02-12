@@ -1,9 +1,11 @@
 // GridMovementComponent.h
-// Esquant - Composant de déplacement sur grille.
-// Gère le mouvement case par case avec interpolation visuelle.
-// Gère les échelles (Up/Down seulement sur échelle).
-// Gère la gravité logique (détecte l'absence de sol et fait tomber).
-// S'attache au joueur ET au clone (réutilisable).
+// Esquant - Composant de deplacement sur grille.
+// Gere le mouvement case par case avec interpolation visuelle.
+// Gere les echelles (Up/Down seulement sur echelle).
+// Gere la gravite logique (detecte l'absence de sol et fait tomber).
+// Gere la rotation smooth interpolee vers la direction de deplacement.
+// Pilote l'effet de dissolution quantique pendant le mouvement.
+// S'attache au joueur ET au clone (reutilisable).
 
 #pragma once
 
@@ -13,6 +15,7 @@
 #include "GridMovementComponent.generated.h"
 
 class APuzzleGrid;
+class UDissolveEffectComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnGridMoveCompleted, FIntPoint, NewPosition, EPuzzleAction, Action);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnGridPositionChanged, FIntPoint, NewPosition);
@@ -27,6 +30,8 @@ class THEO_UNREAL_API UGridMovementComponent : public UActorComponent
 
 public:
 	UGridMovementComponent();
+
+	// --- Movement Config ---
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Config", meta = (ClampMin = "0.01", ClampMax = "2.0"))
 	float MoveTime = 0.15f;
@@ -43,7 +48,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Config")
 	bool bIsClone = false;
 
-	// ─── Events ──────────────────────────────────
+	// --- Rotation Config ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Rotation", meta = (ClampMin = "90.0", ClampMax = "1440.0"))
+	float RotationSpeed = 540.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GridMovement|Rotation")
+	bool bEnableSmoothRotation = true;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GridMovement|Rotation")
+	FRotator TargetRotation = FRotator::ZeroRotator;
+
+	// --- Animation / VFX ---
+
+	UPROPERTY(BlueprintReadOnly, Category = "GridMovement|VFX")
+	TObjectPtr<UDissolveEffectComponent> DissolveEffect;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GridMovement|Animation")
+	float GridMoveSpeed = 0.0f;
+
+	// --- Events ---
 
 	UPROPERTY(BlueprintAssignable, Category = "GridMovement|Events")
 	FOnGridMoveCompleted OnMoveCompleted;
@@ -60,7 +84,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "GridMovement|Events")
 	FOnFellToDeath OnFellToDeath;
 
-	// ─── API ─────────────────────────────────────
+	// --- API ---
 
 	UFUNCTION(BlueprintCallable, Category = "GridMovement")
 	void Initialize(APuzzleGrid* InGrid, FIntPoint StartPosition);
@@ -129,4 +153,7 @@ private:
 	void SetGridPosition(FIntPoint NewPosition);
 	bool CanMoveVertically(FIntPoint FromPosition, EPuzzleAction Direction) const;
 	FIntPoint CalculateDestination(FIntPoint FromPosition, EPuzzleAction Direction) const;
+
+	void UpdateRotation(float DeltaTime);
+	FRotator GetRotationForDirection(EPuzzleAction Direction) const;
 };

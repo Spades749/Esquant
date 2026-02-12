@@ -1,14 +1,18 @@
 // GridMovementComponent.cpp
-// Esquant - Déplacement sur grille avec interpolation et gravité logique.
+// Esquant - Deplacement sur grille avec interpolation, gravite logique,
+// rotation smooth et effet de dissolution quantique.
 
 #include "GridMovementComponent.h"
 #include "PuzzleGrid.h"
+#include "DissolveEffectComponent.h"
 
 UGridMovementComponent::UGridMovementComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 }
+
+// --- Initialize ---
 
 void UGridMovementComponent::Initialize(APuzzleGrid* InGrid, FIntPoint StartPosition)
 {
@@ -26,10 +30,21 @@ void UGridMovementComponent::Initialize(APuzzleGrid* InGrid, FIntPoint StartPosi
 
 	SetMoveState(EPlayerMoveState::Idle);
 	MoveAlpha = 0.0f;
+	GridMoveSpeed = 0.0f;
 
-	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Initialized at (%d,%d)"),
-		*GetOwner()->GetName(), StartPosition.X, StartPosition.Y);
+	// Trouver et initialiser le DissolveEffectComponent (optionnel)
+	DissolveEffect = GetOwner()->FindComponentByClass<UDissolveEffectComponent>();
+	if (DissolveEffect)
+	{
+		DissolveEffect->InitializeMaterials();
+	}
+
+	UE_LOG(LogPuzzle, Log, TEXT("GridMovement [%s]: Initialized at (%d,%d)%s"),
+		*GetOwner()->GetName(), StartPosition.X, StartPosition.Y,
+		DissolveEffect ? TEXT(" [Dissolve OK]") : TEXT(" [No Dissolve]"));
 }
+
+// --- Movement ---
 
 bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 {
@@ -48,7 +63,7 @@ bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 		return true;
 	}
 
-	if ((Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown) && 
+	if ((Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown) &&
 		!CanMoveVertically(CurrentGridPosition, Direction))
 	{
 		return false;
@@ -60,6 +75,13 @@ bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 	MoveStartLocation = GetOwner()->GetActorLocation();
 	MoveEndLocation = Grid->GridToWorld(TargetPos);
 	MoveAlpha = 0.0f;
+
+	// Mettre a jour la rotation cible
+	TargetRotation = GetRotationForDirection(Direction);
+	if (!bEnableSmoothRotation)
+	{
+		GetOwner()->SetActorRotation(TargetRotation);
+	}
 
 	SetMoveState(EPlayerMoveState::Moving);
 	SetGridPosition(TargetPos);
@@ -77,7 +99,7 @@ FIntPoint UGridMovementComponent::MoveInDirectionInstant(EPuzzleAction Direction
 		return CurrentGridPosition;
 	}
 
-	if ((Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown) && 
+	if ((Direction == EPuzzleAction::MoveUp || Direction == EPuzzleAction::MoveDown) &&
 		!CanMoveVertically(CurrentGridPosition, Direction))
 	{
 		return CurrentGridPosition;
@@ -87,6 +109,10 @@ FIntPoint UGridMovementComponent::MoveInDirectionInstant(EPuzzleAction Direction
 	SetGridPosition(TargetPos);
 	const FVector WorldPos = Grid->GridToWorld(TargetPos);
 	GetOwner()->SetActorLocation(WorldPos);
+
+	// Snap rotation immediatement pour les mouvements instantanes
+	TargetRotation = GetRotationForDirection(Direction);
+	GetOwner()->SetActorRotation(TargetRotation);
 
 	return TargetPos;
 }
@@ -98,12 +124,21 @@ void UGridMovementComponent::TeleportToPosition(FIntPoint NewPosition)
 	if (MoveState == EPlayerMoveState::Moving || MoveState == EPlayerMoveState::Falling)
 	{
 		SetMoveState(EPlayerMoveState::Idle);
+		GridMoveSpeed = 0.0f;
+
+		// Reset la dissolution en cas de teleportation pendant un mouvement
+		if (DissolveEffect)
+		{
+			DissolveEffect->ResetDissolve();
+		}
 	}
 
 	SetGridPosition(NewPosition);
 	const FVector WorldPos = Grid->GridToWorld(NewPosition);
 	GetOwner()->SetActorLocation(WorldPos);
 }
+
+// --- Falling ---
 
 void UGridMovementComponent::NotifyStartFalling()
 {
@@ -112,6 +147,12 @@ void UGridMovementComponent::NotifyStartFalling()
 	{
 		MoveAlpha = 0.0f;
 		CurrentMoveAction = EPuzzleAction::None;
+		GridMoveSpeed = 0.0f;
+
+		if (DissolveEffect)
+		{
+			DissolveEffect->ResetDissolve();
+		}
 	}
 	SetMoveState(EPlayerMoveState::Falling);
 }
@@ -126,6 +167,7 @@ void UGridMovementComponent::NotifyLanded()
 		GetOwner()->SetActorLocation(SnappedPos);
 	}
 	SetMoveState(EPlayerMoveState::Idle);
+	GridMoveSpeed = 0.0f;
 	OnLanded.Broadcast();
 }
 
@@ -162,6 +204,8 @@ bool UGridMovementComponent::CheckAndApplyGravity()
 	return true;
 }
 
+// --- Sync & State ---
+
 void UGridMovementComponent::SyncGridPositionFromWorld()
 {
 	if (!Grid) return;
@@ -191,6 +235,48 @@ void UGridMovementComponent::SetMoveState(EPlayerMoveState NewState)
 	}
 }
 
+// --- Rotation ---
+
+FRotator UGridMovementComponent::GetRotationForDirection(EPuzzleAction Direction) const
+{
+	// Convention side-view : droite = Yaw 0, gauche = Yaw 180
+	// Up/Down ne changent pas le Yaw (on garde la derniere direction)
+	switch (Direction)
+	{
+	case EPuzzleAction::MoveRight:
+		return FRotator(0.0f, 0.0f, 0.0f);
+	case EPuzzleAction::MoveLeft:
+		return FRotator(0.0f, 180.0f, 0.0f);
+	default:
+		return TargetRotation;
+	}
+}
+
+void UGridMovementComponent::UpdateRotation(float DeltaTime)
+{
+	if (!bEnableSmoothRotation) return;
+
+	AActor* Owner = GetOwner();
+	if (!Owner) return;
+
+	const FRotator CurrentRot = Owner->GetActorRotation();
+
+	// Si deja a la rotation cible, ne rien faire
+	if (CurrentRot.Equals(TargetRotation, 0.5f)) return;
+
+	// RInterpTo gere le shortest path automatiquement
+	const FRotator NewRot = FMath::RInterpTo(
+		CurrentRot,
+		TargetRotation,
+		DeltaTime,
+		RotationSpeed / 90.0f
+	);
+
+	Owner->SetActorRotation(NewRot);
+}
+
+// --- Vertical Movement Helpers ---
+
 bool UGridMovementComponent::CanMoveVertically(FIntPoint FromPosition, EPuzzleAction Direction) const
 {
 	if (!Grid) return false;
@@ -212,11 +298,14 @@ FIntPoint UGridMovementComponent::CalculateDestination(FIntPoint FromPosition, E
 	return FromPosition;
 }
 
-// ─── Tick ────────────────────────────────────────
+// --- Tick ---
 
 void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// Toujours mettre a jour la rotation (meme en Idle, pour finir une rotation en cours)
+	UpdateRotation(DeltaTime);
 
 	// Interpolation de la chute
 	if (MoveState == EPlayerMoveState::Falling)
@@ -227,7 +316,7 @@ void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		MoveAlpha += DeltaTime / TotalFallTime;
 		if (MoveAlpha >= 1.0f) { FinishFall(); return; }
 
-		const float CurvedAlpha = MoveAlpha * MoveAlpha; // Accélération
+		const float CurvedAlpha = MoveAlpha * MoveAlpha; // Acceleration
 		const FVector NewLocation = FMath::Lerp(MoveStartLocation, MoveEndLocation, CurvedAlpha);
 		GetOwner()->SetActorLocation(NewLocation);
 		return;
@@ -245,21 +334,39 @@ void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	const FVector NewLocation = FMath::Lerp(MoveStartLocation, MoveEndLocation, CurvedAlpha);
 	GetOwner()->SetActorLocation(NewLocation);
+
+	// Mettre a jour l'effet de dissolution
+	if (DissolveEffect)
+	{
+		DissolveEffect->UpdateDissolve(MoveAlpha);
+	}
+
+	// Calculer la vitesse pour l'ABP
+	GridMoveSpeed = FVector::Dist(MoveStartLocation, MoveEndLocation) / FMath::Max(MoveTime, 0.01f);
 }
+
+// --- Finish ---
 
 void UGridMovementComponent::FinishMove()
 {
 	GetOwner()->SetActorLocation(MoveEndLocation);
 	MoveAlpha = 0.0f;
+	GridMoveSpeed = 0.0f;
+
+	// Reset la dissolution
+	if (DissolveEffect)
+	{
+		DissolveEffect->ResetDissolve();
+	}
 
 	const EPuzzleAction CompletedAction = CurrentMoveAction;
 	CurrentMoveAction = EPuzzleAction::None;
 
-	// Vérifier la gravité AVANT de passer en Idle
+	// Verifier la gravite AVANT de passer en Idle
 	if (bDetectFalling && CheckAndApplyGravity())
 	{
 		CurrentMoveAction = CompletedAction;
-		return; // En chute — OnMoveCompleted sera broadcasté dans FinishFall
+		return; // En chute - OnMoveCompleted sera broadcaste dans FinishFall
 	}
 
 	SetMoveState(EPlayerMoveState::Idle);
@@ -270,6 +377,7 @@ void UGridMovementComponent::FinishFall()
 {
 	GetOwner()->SetActorLocation(MoveEndLocation);
 	MoveAlpha = 0.0f;
+	GridMoveSpeed = 0.0f;
 	SetMoveState(EPlayerMoveState::Idle);
 	OnLanded.Broadcast();
 
