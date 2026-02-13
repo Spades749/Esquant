@@ -1,12 +1,12 @@
 // PuzzleRoomManager.h
-// Esquant - Multi-puzzle retro-coherence orchestrator.
+// Esquant - Orchestrateur multi-puzzle de rétro-cohérence.
 //
 // Contient une liste de FPuzzleRoomConfig (une par salle).
-// Does NOT start a puzzle at BeginPlay — waits for BeginPuzzle(Index) call
-// triggered by a PuzzleTriggerZone or manually from Blueprint.
+// Ne démarre PAS de puzzle au BeginPlay — attend un appel à BeginPuzzle(Index)
+// déclenché par une PuzzleTriggerZone ou manuellement depuis Blueprint.
 //
-// Player must be registered once via RegisterPlayer (at BP BeginPlay).
-// Input swapping (puzzle vs TPS mapping context) is handled here automatically.
+// Le joueur doit être enregistré une seule fois via RegisterPlayer (au BeginPlay du BP).
+// Le swap d'inputs (mapping context puzzle vs TPS) est géré ici automatiquement.
 
 #pragma once
 
@@ -50,8 +50,8 @@ protected:
 
 public:
 	// ─── Player Registration ──────────────────────────
-	// Called ONCE at BP_PlayerCharacter BeginPlay.
-	// Does NOT activate puzzle, just connects player <-> manager.
+	// Appelé UNE SEULE FOIS au BeginPlay du BP_PlayerCharacter.
+	// N'active PAS le puzzle, juste la connexion player <-> manager.
 
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void RegisterPlayer(UGridMovementComponent* InPlayerMovement, URetroCoherenceComponent* InRetroCoherence);
@@ -59,30 +59,30 @@ public:
 	// ─── Puzzle Lifecycle ─────────────────────────────
 
 	/**
-	 * Starts a puzzle by its index in the PuzzleRooms list.
-	 * Called by PuzzleTriggerZone or manually from Blueprint.
-	 * Handles camera transition and input swapping automatically.
+	 * Démarre un puzzle par son index dans la liste PuzzleRooms.
+	 * Appelé par la PuzzleTriggerZone ou manuellement depuis Blueprint.
+	 * Gère la transition caméra et le swap d'inputs automatiquement.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void BeginPuzzle(int32 PuzzleIndex);
 
 	/**
-	 * Ends the current puzzle and returns to free mode (TPS).
-	 * Called automatically when puzzle is completed (based on TransitionMode),
-	 * or manually if the player exits the room.
+	 * Termine le puzzle en cours et retourne au mode libre (TPS).
+	 * Appelé automatiquement quand le puzzle est complété (selon TransitionMode),
+	 * ou manuellement si le joueur quitte la salle.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void EndPuzzle();
 
-	/** Resets current puzzle (death, manual reset) */
+	/** Réinitialise le puzzle en cours (mort, reset manuel) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void ResetCurrentPuzzle();
 
-	/** Sends a movement to the current puzzle */
+	/** Envoie un mouvement au puzzle en cours */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void RequestPlayerMove(EPuzzleAction Direction);
 
-	/** Notifies player death */
+	/** Notifie la mort du joueur */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Room")
 	void OnPlayerDeath();
 
@@ -112,7 +112,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Puzzle Room")
 	int32 GetCloneStep() const { return CloneStep; }
 
-	/** Returns active puzzle config (nullptr if no active puzzle) */
+	/** Retourne la config du puzzle actif (nullptr si aucun puzzle actif) */
 	const FPuzzleRoomConfig* GetCurrentRoomConfig() const;
 
 	// ─── Events ───────────────────────────────────────
@@ -135,15 +135,15 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnCameraTransitionComplete OnCameraTransitionComplete;
 
-	/** Fired when a puzzle begins (after camera transition) */
+	/** Déclenché quand un puzzle commence (après transition caméra) */
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnPuzzleBegun OnPuzzleBegun;
 
-	/** Fired when a puzzle ends (before return camera transition) */
+	/** Déclenché quand un puzzle se termine (avant transition caméra retour) */
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnPuzzleEnded OnPuzzleEnded;
 
-	/** Fired when the clone advances one step (for UI) */
+	/** Déclenché quand le clone avance d'un step (pour l'UI) */
 	UPROPERTY(BlueprintAssignable, Category = "Puzzle Room|Events")
 	FOnCloneStepAdvanced OnCloneStepAdvanced;
 
@@ -165,47 +165,47 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Clone Spawned"))
 	void BP_OnCloneSpawned();
 
-	/** Called when entering puzzle mode (to change UI, etc.) */
+	/** Appelé quand on entre en mode puzzle (pour changer l'UI, etc.) */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Enter Puzzle Mode"))
 	void BP_OnEnterPuzzleMode(int32 PuzzleIndex);
 
-	/** Called when exiting puzzle mode (return to TPS) */
+	/** Appelé quand on sort du mode puzzle (retour TPS) */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Puzzle Room", meta = (DisplayName = "On Exit Puzzle Mode"))
 	void BP_OnExitPuzzleMode(int32 PuzzleIndex);
 
 	// ─── Config ───────────────────────────────────────
 
-	/** Ordered list of puzzles managed by this manager */
+	/** Liste ordonnée des puzzles gérés par ce manager */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config", meta = (TitleProperty = "RoomName"))
 	TArray<FPuzzleRoomConfig> PuzzleRooms;
 
-	/** Retro-coherence clone class */
+	/** Classe du clone de rétro-cohérence */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Config")
 	TSubclassOf<ARetroCoherenceClone> CloneClass;
 
-	/** Mapping context for puzzle mode (grid movement inputs) */
+	/** Mapping context à activer en mode puzzle (les inputs de mouvement grille) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Input")
 	TObjectPtr<UInputMappingContext> PuzzleMappingContext;
 
-	/** Puzzle mapping context priority */
+	/** Priorité du mapping context puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Input")
 	int32 PuzzleMappingPriority = 1;
 
-	/** TPS mode mapping context (removed during puzzle, restored after) */
+	/** Mapping context du mode TPS (retiré pendant le puzzle, remis après) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Input")
 	TObjectPtr<UInputMappingContext> TPSMappingContext;
 
-	/** TPS mapping context priority */
+	/** Priorité du mapping context TPS */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room|Input")
 	int32 TPSMappingPriority = 0;
 
 private:
 	// ─── Internal Puzzle Lifecycle ─────────────────────
 
-	/** Starts puzzle immediately (after camera transition if applicable) */
+	/** Démarre le puzzle immédiatement (après transition caméra si applicable) */
 	void StartPuzzleImmediate();
 
-	/** Handles completed puzzle (chains next or returns to TPS) */
+	/** Gère la fin d'un puzzle complété (enchaîne ou retourne au TPS) */
 	void HandlePuzzleCompleted();
 
 	// ─── Step Processing ──────────────────────────────
@@ -247,10 +247,10 @@ private:
 
 	// ─── Input Management ─────────────────────────────
 
-	/** Activates puzzle inputs and deactivates TPS inputs */
+	/** Active les inputs puzzle et désactive les inputs TPS */
 	void ActivatePuzzleInputs();
 
-	/** Deactivates puzzle inputs and restores TPS inputs */
+	/** Désactive les inputs puzzle et réactive les inputs TPS */
 	void DeactivatePuzzleInputs();
 
 	// ─── Helpers ──────────────────────────────────────
@@ -264,9 +264,6 @@ private:
 	UFUNCTION()
 	void OnSpikeKilledActor(ASpikes* Spike, AActor* Victim);
 
-	UFUNCTION()
-	void OnBridgeDeactivated(ABridge* Bridge, FIntPoint Position);
-
 	// ─── State ────────────────────────────────────────
 
 	UPROPERTY()
@@ -278,7 +275,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<ARetroCoherenceClone> ActiveClone;
 
-	/** Active puzzle index in PuzzleRooms (-1 = none) */
+	/** Index du puzzle actif dans PuzzleRooms (-1 = aucun) */
 	int32 CurrentPuzzleIndex = -1;
 
 	EPuzzlePhase CurrentPhase = EPuzzlePhase::Idle;
@@ -287,7 +284,14 @@ private:
 
 	TMap<AActor*, FIntPoint> PreviousPositions;
 
-	/** Active puzzle camera reference (for clean unbind) */
+	/** Guard flag to prevent re-entrant ProcessStepResult calls.
+	 *  When a clone action deactivates a bridge under the player, the resulting
+	 *  fall triggers OnMoveCompleted -> OnPlayerMoveCompleted. Without this flag,
+	 *  that would chain into a second ProcessStepResult, making the clone execute
+	 *  two actions in a single player turn. */
+	bool bIsProcessingStep = false;
+
+	/** Référence à la caméra du puzzle actif (pour unbind propre) */
 	UPROPERTY()
 	TObjectPtr<APuzzleCamera> CurrentPuzzleCamera;
 };
