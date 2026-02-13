@@ -1,26 +1,22 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// CloneActor.cpp
+// Esquant - Time-delayed clone replay implementation.
 
 #include "CloneActor.h"
 #include "InteractionComponent.h"
 #include "InteractableInterface.h"
+#include "PuzzleTypes.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 ACloneActor::ACloneActor()
 {
 	PrimaryActorTick.bCanEverTick = true;
-
-	// Optionnel : Désactive les collisions avec le joueur si nécessaire
-	// GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 }
 
 void ACloneActor::BeginPlay()
 {
 	Super::BeginPlay();
-	
 	PlaybackStartTime = GetWorld()->GetTimeSeconds();
-
-	// Trouve le component d'interaction si le clone en a un
 	InteractionComp = FindComponentByClass<UInteractionComponent>();
 }
 
@@ -28,11 +24,9 @@ void ACloneActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (!bIsActive || !RecordingComponent)
-		return;
+	if (!bIsActive || !RecordingComponent) return;
 
-	// Calcule le temps de playback (temps actuel - délai)
-	float CurrentTime = GetWorld()->GetTimeSeconds() - PlaybackStartTime;
+	const float CurrentTime = GetWorld()->GetTimeSeconds() - PlaybackStartTime;
 	PlaybackTime = FMath::Max(0.f, CurrentTime - DelaySeconds);
 
 	UpdateCloneTransform();
@@ -41,17 +35,13 @@ void ACloneActor::Tick(float DeltaTime)
 
 void ACloneActor::UpdateCloneTransform()
 {
-	if (!RecordingComponent)
-		return;
+	if (!RecordingComponent) return;
 
-	// Récupère le snapshot interpolé au temps actuel
 	if (RecordingComponent->GetSnapshotAtTime(PlaybackTime, CurrentSnapshot))
 	{
-		// Met à jour la position et rotation
 		SetActorLocation(CurrentSnapshot.Location);
 		SetActorRotation(CurrentSnapshot.Rotation);
 
-		// Optionnel : Met à jour la vélocité pour les animations
 		if (UCharacterMovementComponent* MovementComp = GetCharacterMovement())
 		{
 			MovementComp->Velocity = CurrentSnapshot.Velocity;
@@ -61,41 +51,27 @@ void ACloneActor::UpdateCloneTransform()
 
 void ACloneActor::HandleInteractions()
 {
-	if (!RecordingComponent)
-		return;
+	if (!RecordingComponent) return;
 
 	const TArray<FPlayerSnapshot>& Snapshots = RecordingComponent->GetSnapshots();
 
-	// Parcourt les snapshots pour trouver les interactions
 	for (int32 i = LastInteractionIndex + 1; i < Snapshots.Num(); i++)
 	{
 		const FPlayerSnapshot& Snapshot = Snapshots[i];
 
-		// Si ce snapshot est dans le futur du playback, on arrête
-		if (Snapshot.TimeStamp > PlaybackTime)
-			break;
+		if (Snapshot.TimeStamp > PlaybackTime) break;
 
-		// Si ce snapshot contient une interaction
-		if (Snapshot.bWasInteracting && Snapshot.InteractedActor)
+		if (Snapshot.bWasInteracting && IsValid(Snapshot.InteractedActor))
 		{
-			// Vérifie que l'acteur existe toujours
-			if (IsValid(Snapshot.InteractedActor))
+			if (Snapshot.InteractedActor->Implements<UInteractableInterface>())
 			{
-				// Si l'acteur implémente l'interface Interactable
-				if (Snapshot.InteractedActor->Implements<UInteractableInterface>())
+				if (IInteractableInterface::Execute_CanInteract(Snapshot.InteractedActor, this))
 				{
-					// Vérifie si on peut interagir
-					if (IInteractableInterface::Execute_CanInteract(Snapshot.InteractedActor, this))
-					{
-						// Execute l'interaction
-						IInteractableInterface::Execute_Interact(Snapshot.InteractedActor, this);
-						
-						UE_LOG(LogTemp, Log, TEXT("Clone interacted with: %s"), 
-						       *Snapshot.InteractedActor->GetName());
-					}
+					IInteractableInterface::Execute_Interact(Snapshot.InteractedActor, this);
+					UE_LOG(LogPuzzle, Log, TEXT("Clone interacted with: %s"), 
+					       *Snapshot.InteractedActor->GetName());
 				}
 			}
-
 			LastInteractionIndex = i;
 		}
 	}
@@ -117,8 +93,6 @@ void ACloneActor::SetTimeDelay(float Delay)
 void ACloneActor::SetCloneActive(bool bActive)
 {
 	bIsActive = bActive;
-	
-	// Optionnel : Cache le clone quand il est inactif
 	SetActorHiddenInGame(!bActive);
 	SetActorEnableCollision(bActive);
 }
@@ -126,18 +100,14 @@ void ACloneActor::SetCloneActive(bool bActive)
 ACloneActor* ACloneActor::SpawnClone(UObject* WorldContextObject, URecordingComponent* RecordingSource, 
                                       float TimeDelay, TSubclassOf<ACloneActor> CloneClass)
 {
-	if (!WorldContextObject || !RecordingSource)
-		return nullptr;
+	if (!WorldContextObject || !RecordingSource) return nullptr;
 
 	UWorld* World = WorldContextObject->GetWorld();
-	if (!World)
-		return nullptr;
+	if (!World) return nullptr;
 
-	// Position de spawn (pourrait être la position initiale du joueur)
 	FVector SpawnLocation = FVector::ZeroVector;
 	FRotator SpawnRotation = FRotator::ZeroRotator;
 
-	// Si on a des snapshots, utilise la position du premier
 	const TArray<FPlayerSnapshot>& Snapshots = RecordingSource->GetSnapshots();
 	if (Snapshots.Num() > 0)
 	{
@@ -148,15 +118,9 @@ ACloneActor* ACloneActor::SpawnClone(UObject* WorldContextObject, URecordingComp
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	// Détermine la classe à utiliser
 	UClass* ClassToSpawn = CloneClass ? CloneClass.Get() : ACloneActor::StaticClass();
 	
-	ACloneActor* Clone = World->SpawnActor<ACloneActor>(
-		ClassToSpawn,
-		SpawnLocation,
-		SpawnRotation,
-		SpawnParams
-	);
+	ACloneActor* Clone = World->SpawnActor<ACloneActor>(ClassToSpawn, SpawnLocation, SpawnRotation, SpawnParams);
 
 	if (Clone)
 	{

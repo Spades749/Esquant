@@ -1,7 +1,9 @@
 // DissolveEffectComponent.cpp
-// Esquant - Effet de dissolution quantique pilote par l'alpha de mouvement.
+// Esquant - Quantum dissolve effect driven by movement alpha.
 
 #include "DissolveEffectComponent.h"
+
+#include "PuzzleTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -41,7 +43,7 @@ void UDissolveEffectComponent::InitializeMaterials()
 		}
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("DissolveEffect [%s]: Initialized %d dynamic materials"),
+	UE_LOG(LogPuzzle, Log, TEXT("DissolveEffect [%s]: Initialized %d dynamic materials"),
 		*Owner->GetName(), DynamicMaterials.Num());
 }
 
@@ -85,8 +87,8 @@ void UDissolveEffectComponent::ApplyDissolveValue(float Value)
 
 float UDissolveEffectComponent::GetDefaultCurveValue(float Alpha) const
 {
-	// Courbe en cloche : monte de 0->1 puis redescend de 1->0
-	// Utilise smoothstep manuel : 3x^2 - 2x^3
+	// Bell curve: ramps 0->1 then back 1->0
+	// Manual smoothstep: 3x^2 - 2x^3
 	float T;
 	if (Alpha <= 0.5f)
 	{

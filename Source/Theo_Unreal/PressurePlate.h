@@ -1,8 +1,8 @@
 // PressurePlate.h
-// Esquant - Plaque de pression avec deux modes :
-// - OneShot (Rouge) : juste passer dessus suffit pour activer (réactive les portails)
-// - Hold (Orange/Bleu) : il faut rester dessus pour maintenir l'activation (pour les ponts)
-// Auto-snap sur la grille via OnConstruction + BeginPlay.
+// Esquant - Pressure plate with two modes:
+// - OneShot (Red): stepping on it once activates targets (reactivates portals)
+// - Hold (Orange/Blue): must stay on it to keep targets active (for bridges)
+// Auto-snaps to grid via OnConstruction + BeginPlay.
 
 #pragma once
 
@@ -36,26 +36,26 @@ public:
 	// ─── API ──────────────────────────────────────
 	
 	/** 
-	 * Appelé quand un acteur entre sur la plaque.
-	 * - OneShot : active immédiatement et reste activé
-	 * - Hold : active tant qu'il y a quelqu'un dessus
+	 * Called when an actor enters the plate.
+	 * - OneShot: activates immediately and stays active
+	 * - Hold: active while someone is on it
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
 	void OnActorEnter(AActor* Actor);
 
 	/** 
-	 * Appelé quand un acteur quitte la plaque.
-	 * - OneShot : ne fait rien (reste activé)
-	 * - Hold : désactive si plus personne dessus
+	 * Called when an actor exits the plate.
+	 * - OneShot: does nothing (stays active)
+	 * - Hold: deactivates if no one is on it
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
 	void OnActorExit(AActor* Actor);
 
-	/** Réinitialise la plaque à son état initial */
+	/** Resets the plate to initial state */
 	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
 	void ResetPlate();
 
-	/** Snap la plaque sur la grille (au sol de la cellule) */
+	/** Snaps the plate to the grid (at cell floor) */
 	UFUNCTION(BlueprintCallable, Category = "Pressure Plate")
 	void SnapToGrid();
 
@@ -81,11 +81,11 @@ public:
 
 	// ─── Events ───────────────────────────────────
 	
-	/** Broadcasted quand l'état change (activé/désactivé) - pour les plaques Hold */
+	/** Broadcasted on state change (active/inactive) - for Hold plates */
 	UPROPERTY(BlueprintAssignable, Category = "Pressure Plate|Events")
 	FOnPlateStateChanged OnPlateStateChanged;
 
-	/** Broadcasted quand la plaque est déclenchée - pour les plaques OneShot */
+	/** Broadcasted when plate is triggered - for OneShot plates */
 	UPROPERTY(BlueprintAssignable, Category = "Pressure Plate|Events")
 	FOnPlateTriggered OnPlateTriggered;
 
@@ -112,27 +112,27 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 
-	/** Référence à la grille de puzzle (obligatoire pour le snap automatique) */
+	/** Reference to the puzzle grid (required for auto-snapping) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner. */
+	/** Grid position (X, Y). Change this to reposition. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Type de plaque : OneShot (rouge) ou Hold (orange/bleu) */
+	/** Plate type: OneShot (red) or Hold (orange/blue) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
 	EPlateType PlateType = EPlateType::Hold;
 	
-	/** Couleur visuelle de la plaque */
+	/** Visual plate color */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
 	EPlateColor PlateColor = EPlateColor::Orange;
 
-	/** Acteurs à déclencher (Portails pour OneShot, Ponts pour Hold) */
+	/** Target actors to trigger (Portals for OneShot, Bridges for Hold) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
 	TArray<TObjectPtr<AActor>> TargetActors;
 
-	/** Décalage vertical par rapport au sol de la cellule (en cm) */
+	/** Vertical offset from cell floor (in cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pressure Plate|Config")
 	float ZOffset = 0.0f;
 
@@ -141,11 +141,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pressure Plate|State")
 	bool bIsActivated = false;
 
-	/** Nombre d'acteurs actuellement sur la plaque */
+	/** Number of actors currently on the plate */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pressure Plate|State")
 	int32 OccupantCount = 0;
 
-	/** Pour OneShot : a déjà été déclenchée cette session */
+	/** For OneShot: has been triggered this session */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pressure Plate|State")
 	bool bHasBeenTriggered = false;
 

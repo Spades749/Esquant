@@ -1,7 +1,7 @@
 // Bridge.cpp
-// Esquant - Implémentation du pont dynamique.
-// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
-// Pas de modification de WalkableCells - juste la collision physique.
+// Esquant - Dynamic bridge implementation.
+// Auto-snap via OnConstruction (editor) and BeginPlay (runtime).
+// No WalkableCells modification - physical collision only.
 
 #include "Bridge.h"
 #include "PuzzleGrid.h"
@@ -17,7 +17,7 @@ ABridge::ABridge()
 	BridgeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BridgeMesh"));
 	BridgeMesh->SetupAttachment(SceneRoot);
 	
-	// Collision activée par défaut
+	// Collision enabled by default
 	BridgeMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	BridgeMesh->SetCollisionResponseToAllChannels(ECR_Block);
 	BridgeMesh->SetCollisionObjectType(ECC_WorldStatic);
@@ -27,10 +27,10 @@ void ABridge::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Snap au runtime
+	// Runtime snap
 	SnapToGrid();
 
-	// Appliquer l'état initial
+	// Apply initial state
 	bIsActive = bStartActive;
 	UpdateVisuals();
 
@@ -73,13 +73,13 @@ void ABridge::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent
 
 void ABridge::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator)
 {
-	// Logique HSR-like :
-	// - Pont Orange (bStartActive=true) : plaque pressée → désactive
-	// - Pont Bleu (bStartActive=false) : plaque pressée → active
+	// HSR-like logic:
+	// - Orange bridge (bStartActive=true): plate pressed -> deactivate
+	// - Blue bridge (bStartActive=false): plate pressed -> activate
 	
 	if (bStartActive)
 	{
-		// Pont actif par défaut : trigger = désactiver
+		// Active by default: trigger = deactivate
 		if (bActivated)
 		{
 			DeactivateBridge();
@@ -91,7 +91,7 @@ void ABridge::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstiga
 	}
 	else
 	{
-		// Pont inactif par défaut : trigger = activer
+		// Inactive by default: trigger = activate
 		if (bActivated)
 		{
 			ActivateBridge();
@@ -127,6 +127,9 @@ void ABridge::DeactivateBridge()
 	bIsActive = false;
 	UpdateVisuals();
 	BP_OnDeactivated();
+
+	// Notify the PuzzleRoomManager so it can recheck gravity for actors on this cell
+	OnBridgeDeactivatedAtPosition.Broadcast(this, GridPosition);
 
 	UE_LOG(LogPuzzle, Log, TEXT("Bridge [%s] at (%d,%d): DEACTIVATED"),
 		*GetName(), GridPosition.X, GridPosition.Y);

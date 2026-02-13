@@ -1,6 +1,6 @@
 // RetroCoherenceClone.cpp
-// Esquant - Clone de retro-coherence.
-// Supporte mouvement instantane (ExecuteAction) ET anime (ExecuteActionAnimated).
+// Esquant - Retro-coherence clone.
+// Supports instant (ExecuteAction) and animated (ExecuteActionAnimated) movement.
 
 #include "RetroCoherenceClone.h"
 #include "GridMovementComponent.h"
@@ -102,14 +102,14 @@ bool ARetroCoherenceClone::ExecuteActionAnimated(EPuzzleAction Action, FIntPoint
 		return false;
 	}
 
-	// Bind le callback une seule fois
+	// Bind callback only once
 	if (!bMoveCallbackBound)
 	{
 		GridMovement->OnMoveCompleted.AddDynamic(this, &ARetroCoherenceClone::OnGridMoveFinished);
 		bMoveCallbackBound = true;
 	}
 
-	// Appliquer le MoveTime du clone
+	// Apply clone MoveTime
 	GridMovement->MoveTime = CloneMoveTime;
 
 	if (Action == EPuzzleAction::Wait)
@@ -129,7 +129,7 @@ bool ARetroCoherenceClone::ExecuteActionAnimated(EPuzzleAction Action, FIntPoint
 		return true;
 	}
 
-	// Mouvement anime (lerp via GridMovementComponent::MoveInDirection)
+	// Animated movement (lerp via GridMovementComponent::MoveInDirection)
 	const bool bStarted = GridMovement->MoveInDirection(Action);
 	if (bStarted)
 	{
@@ -142,10 +142,10 @@ bool ARetroCoherenceClone::ExecuteActionAnimated(EPuzzleAction Action, FIntPoint
 
 void ARetroCoherenceClone::OnGridMoveFinished(FIntPoint NewPosition, EPuzzleAction Action)
 {
-	// Gravite logique apres le mouvement anime
+	// Logical gravity after animated movement
 	if (GridMovement->CheckAndApplyGravity())
 	{
-		// En chute - attendre FinishFall via OnMoveCompleted
+		// Falling - wait for FinishFall via OnMoveCompleted
 		return;
 	}
 

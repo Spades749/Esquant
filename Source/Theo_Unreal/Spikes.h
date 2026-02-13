@@ -1,7 +1,7 @@
 // Spikes.h
-// Esquant - Zone de mort (pics) qui tue le joueur et reset le puzzle.
-// Placé en dessous du puzzle pour punir les chutes.
-// Utilise un BoxComponent avec Overlap sur le channel Pawn.
+// Esquant - Kill zone (spikes) that kills the player and resets the puzzle.
+// Placed below the puzzle to punish falls.
+// Uses a BoxComponent with Pawn channel overlap.
 
 #pragma once
 
@@ -34,7 +34,7 @@ protected:
 public:
 	// ─── API ──────────────────────────────────────
 
-	/** Snap les spikes sur la grille */
+	/** Snaps the spikes to the grid */
 	UFUNCTION(BlueprintCallable, Category = "Spikes")
 	void SnapToGrid();
 
@@ -48,7 +48,7 @@ public:
 
 	// ─── Events ───────────────────────────────────
 
-	/** Broadcasted quand un acteur est tué */
+	/** Broadcasted when an actor is killed */
 	UPROPERTY(BlueprintAssignable, Category = "Spikes|Events")
 	FOnActorKilled OnActorKilled;
 
@@ -67,25 +67,25 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> SpikesMesh;
 
-	/** Box de détection pour la zone de mort */
+	/** Kill zone detection box */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UBoxComponent> KillZone;
 
 	// ─── Config ───────────────────────────────────
 
-	/** Référence à la grille de puzzle */
+	/** Reference to the puzzle grid */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spikes|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y) */
+	/** Grid position (X, Y) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spikes|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Décalage vertical */
+	/** Vertical offset */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spikes|Config")
 	float ZOffset = 0.0f;
 
-	/** Tag des acteurs qui peuvent être tués (vide = tous les Pawns) */
+	/** Tag for killable actors (empty = all Pawns) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spikes|Config")
 	FName KillableTag = NAME_None;
 

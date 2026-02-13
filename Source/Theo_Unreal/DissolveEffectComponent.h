@@ -1,7 +1,7 @@
 // DissolveEffectComponent.h
-// Esquant - Composant d'effet de dissolution quantique.
-// Pilote le parametre DissolveAmount sur les materiaux dynamiques du mesh.
-// S'attache au joueur ET au clone (reutilisable).
+// Esquant - Quantum dissolve effect component.
+// Drives the DissolveAmount parameter on dynamic mesh materials.
+// Attaches to both player and clone (reusable).
 
 #pragma once
 

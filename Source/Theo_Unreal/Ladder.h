@@ -1,7 +1,7 @@
 // Ladder.h
-// Esquant - Échelle pour permettre le mouvement vertical.
-// Le joueur ne peut faire Up/Down QUE sur une échelle.
-// Si plusieurs échelles sont empilées verticalement, un seul Up/Down traverse toute la colonne.
+// Esquant - Ladder for vertical movement.
+// Player can only move Up/Down when on a ladder.
+// Stacked ladders: a single Up/Down traverses the entire column.
 
 #pragma once
 
@@ -30,15 +30,15 @@ protected:
 public:
 	// ─── API ──────────────────────────────────────
 
-	/** Snap l'échelle sur la grille */
+	/** Snaps the ladder to the grid */
 	UFUNCTION(BlueprintCallable, Category = "Ladder")
 	void SnapToGrid();
 
-	/** Retourne la position grille */
+	/** Returns grid position */
 	UFUNCTION(BlueprintPure, Category = "Ladder")
 	FIntPoint GetGridPosition() const { return GridPosition; }
 
-	/** Vérifie si une position correspond à cette échelle */
+	/** Checks if a position matches this ladder */
 	UFUNCTION(BlueprintPure, Category = "Ladder")
 	bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
 
@@ -53,15 +53,15 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 
-	/** Référence à la grille de puzzle (OBLIGATOIRE) */
+	/** Reference to the puzzle grid (REQUIRED) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ladder|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y) */
+	/** Grid position (X, Y) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ladder|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Décalage vertical */
+	/** Vertical offset */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ladder|Config")
 	float ZOffset = 0.0f;
 };

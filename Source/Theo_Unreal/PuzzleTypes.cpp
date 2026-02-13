@@ -1,5 +1,5 @@
 // PuzzleTypes.cpp
-// Esquant - Définition de la catégorie de log partagée
+// Esquant - Shared log category definition
 
 #include "PuzzleTypes.h"
 

@@ -1,7 +1,7 @@
 // PuzzlePlatform.h
-// Esquant - Plateforme visuelle pour le puzzle.
-// Auto-snap sur la grille via OnConstruction + BeginPlay.
-// Collision physique activée pour la gravité du joueur.
+// Esquant - Visual platform for the puzzle.
+// Auto-snaps to grid via OnConstruction + BeginPlay.
+// Physical collision enabled for player gravity.
 
 #pragma once
 
@@ -30,11 +30,11 @@ protected:
 public:
 	// ─── API ──────────────────────────────────────
 	
-	/** Snap la plateforme sur la grille (au sol de la cellule) */
+	/** Snaps the platform to the grid (at cell floor) */
 	UFUNCTION(BlueprintCallable, Category = "Platform")
 	void SnapToGrid();
 
-	/** Retourne la position grille */
+	/** Returns grid position */
 	UFUNCTION(BlueprintPure, Category = "Platform")
 	FIntPoint GetGridPosition() const { return GridPosition; }
 
@@ -49,19 +49,19 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 	
-	/** Référence à la grille de puzzle (OBLIGATOIRE pour le snap) */
+	/** Reference to the puzzle grid (REQUIRED for snapping) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y). Modifiez cette valeur pour repositionner automatiquement. */
+	/** Grid position (X, Y). Change this to auto-reposition. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Décalage vertical par rapport au sol de la cellule (en cm) */
+	/** Vertical offset from cell floor (in cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config")
 	float ZOffset = 0.0f;
 
-	/** Activer les collisions physiques (pour que le joueur marche dessus) */
+	/** Enable physical collision (for player to walk on) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Platform|Config")
 	bool bEnableCollision = true;
 };

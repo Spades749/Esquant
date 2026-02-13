@@ -1,6 +1,6 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// Theo_Unreal.h
+// Esquant - Main module header
 
 #pragma once
 
 #include "CoreMinimal.h"
-

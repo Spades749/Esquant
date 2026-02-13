@@ -1,7 +1,7 @@
 // PuzzleTriggerZone.h
-// Esquant - Zone de déclenchement pour entrer dans une salle de puzzle.
-// Quand le joueur entre dans la zone, elle signale au PuzzleRoomManager
-// de démarrer le puzzle correspondant (par index).
+// Esquant - Trigger zone to enter a puzzle room.
+// When the player enters, it signals the PuzzleRoomManager
+// to start the corresponding puzzle (by index).
 
 #pragma once
 
@@ -26,29 +26,29 @@ protected:
 public:
 	// ─── Config ───────────────────────────────────
 
-	/** Référence au PuzzleRoomManager qui gère les puzzles */
+	/** Reference to the PuzzleRoomManager handling puzzles */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Puzzle Trigger|Config")
 	TObjectPtr<APuzzleRoomManager> PuzzleManager;
 
-	/** Index du puzzle à démarrer dans la liste du PuzzleRoomManager */
+	/** Index of the puzzle to start in PuzzleRoomManager's list */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Trigger|Config", meta = (ClampMin = "0"))
 	int32 PuzzleIndex = 0;
 
-	/** Désactiver la zone après le premier déclenchement ? (réactivable via ReactivateZone) */
+	/** Disable zone after first trigger? (re-enable via ReactivateZone) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Trigger|Config")
 	bool bOneShot = false;
 
-	/** La zone est-elle active au démarrage ? */
+	/** Is the zone active at start? */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Trigger|Config")
 	bool bStartActive = true;
 
 	// ─── API ─────────────────────────────────────
 
-	/** Active/désactive la zone manuellement */
+	/** Manually enable/disable the zone */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Trigger")
 	void SetZoneActive(bool bActive);
 
-	/** Réactive la zone (utile pour les zones OneShot ou désactivées programmatiquement) */
+	/** Reactivates the zone (useful for OneShot or programmatically disabled zones) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Trigger")
 	void ReactivateZone();
 

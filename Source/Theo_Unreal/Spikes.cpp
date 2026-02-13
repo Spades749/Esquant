@@ -1,6 +1,6 @@
 // Spikes.cpp
-// Esquant - Implémentation de la zone de mort.
-// Configuration collision pour détecter les Pawns.
+// Esquant - Kill zone implementation.
+// Collision setup for Pawn detection.
 
 #include "Spikes.h"
 #include "PuzzleGrid.h"
@@ -21,14 +21,14 @@ ASpikes::ASpikes()
 	KillZone = CreateDefaultSubobject<UBoxComponent>(TEXT("KillZone"));
 	KillZone->SetupAttachment(SceneRoot);
 	
-	// Configuration collision pour détecter les Pawns
+	// Collision config for Pawn detection
 	KillZone->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	KillZone->SetCollisionObjectType(ECC_WorldStatic);
 	KillZone->SetCollisionResponseToAllChannels(ECR_Ignore);
 	KillZone->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	KillZone->SetGenerateOverlapEvents(true);
 	
-	// Taille par défaut
+	// Default size
 	KillZone->SetBoxExtent(FVector(100.0f, 100.0f, 50.0f));
 }
 
@@ -84,7 +84,7 @@ void ASpikes::TryKillActor(AActor* Actor)
 {
 	if (!IsValid(Actor)) return;
 
-	// Vérifier que c'est un Pawn
+	// Verify it's a Pawn
 	APawn* Pawn = Cast<APawn>(Actor);
 	if (!Pawn)
 	{
@@ -93,7 +93,7 @@ void ASpikes::TryKillActor(AActor* Actor)
 		return;
 	}
 
-	// Vérifier le tag si spécifié
+	// Verify tag if specified
 	if (!KillableTag.IsNone() && !Actor->ActorHasTag(KillableTag))
 	{
 		UE_LOG(LogPuzzle, Verbose, TEXT("Spikes [%s]: Actor [%s] doesn't have tag [%s]"),

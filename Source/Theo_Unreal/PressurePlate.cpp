@@ -1,7 +1,7 @@
 // PressurePlate.cpp
-// Esquant - Implémentation de la plaque de pression.
-// OneShot : active à chaque passage (re-triggerable quand on quitte la plaque)
-// Hold : active/désactive selon présence (pour les ponts)
+// Esquant - Pressure plate implementation.
+// OneShot: activates on each pass (re-triggerable after exit)
+// Hold: toggles based on occupancy (for bridges)
 
 #include "PressurePlate.h"
 #include "PuzzleGrid.h"
@@ -57,7 +57,7 @@ void APressurePlate::OnActorEnter(AActor* Actor)
 
 	if (PlateType == EPlateType::OneShot)
 	{
-		// OneShot : déclenche à chaque passage (re-triggerable après exit)
+		// OneShot: triggers on each pass (re-triggerable after exit)
 		if (!bHasBeenTriggered)
 		{
 			bHasBeenTriggered = true;
@@ -72,7 +72,7 @@ void APressurePlate::OnActorEnter(AActor* Actor)
 	}
 	else // Hold
 	{
-		// Hold : active quand quelqu'un entre
+		// Hold: activate when someone enters
 		if (!bIsActivated)
 		{
 			ActivatePlate();
@@ -93,8 +93,8 @@ void APressurePlate::OnActorExit(AActor* Actor)
 
 	if (PlateType == EPlateType::OneShot)
 	{
-		// OneShot : reset le flag quand plus personne n'est dessus,
-		// afin de permettre une réactivation au prochain passage.
+		// OneShot: reset flag when no one is on it,
+		// allowing reactivation on next pass.
 		if (OccupantCount <= 0)
 		{
 			bHasBeenTriggered = false;
@@ -106,7 +106,7 @@ void APressurePlate::OnActorExit(AActor* Actor)
 		return;
 	}
 
-	// Hold : désactive si plus personne dessus
+	// Hold: deactivate if no one is on it
 	if (bIsActivated && OccupantCount <= 0)
 	{
 		DeactivatePlate();
@@ -123,7 +123,7 @@ void APressurePlate::ResetPlate()
 	bHasBeenTriggered = false;
 	OccupantCount = 0;
 
-	// Désactiver les cibles
+	// Deactivate targets
 	TriggerTargets(false);
 
 	UE_LOG(LogPuzzle, Log, TEXT("PressurePlate [%s]: RESET"), *GetName());

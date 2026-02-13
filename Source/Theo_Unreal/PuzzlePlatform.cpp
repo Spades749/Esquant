@@ -1,6 +1,6 @@
 // PuzzlePlatform.cpp
-// Esquant - Implémentation de la plateforme visuelle.
-// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
+// Esquant - Visual platform implementation.
+// Auto-snap via OnConstruction (editor) and BeginPlay (runtime).
 
 #include "PuzzlePlatform.h"
 #include "PuzzleGrid.h"
@@ -16,7 +16,7 @@ APuzzlePlatform::APuzzlePlatform()
 	PlatformMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlatformMesh"));
 	PlatformMesh->SetupAttachment(SceneRoot);
 	
-	// Collision activée par défaut pour que le joueur puisse marcher dessus
+	// Collision enabled by default so the player can walk on it
 	PlatformMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	PlatformMesh->SetCollisionResponseToAllChannels(ECR_Block);
 	PlatformMesh->SetCollisionObjectType(ECC_WorldStatic);
@@ -26,10 +26,10 @@ void APuzzlePlatform::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Snap au runtime pour être sûr
+	// Runtime snap as safety net
 	SnapToGrid();
 
-	// Appliquer la configuration de collision
+	// Apply collision config
 	if (PlatformMesh)
 	{
 		if (bEnableCollision)
@@ -50,10 +50,10 @@ void APuzzlePlatform::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	// Auto-snap dans l'éditeur quand on modifie GridPosition
+	// Auto-snap in editor when GridPosition changes
 	SnapToGrid();
 
-	// Appliquer la configuration de collision dans l'éditeur aussi
+	// Apply collision config in editor too
 	if (PlatformMesh)
 	{
 		if (bEnableCollision)
@@ -72,7 +72,7 @@ void APuzzlePlatform::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	// Re-snap quand GridPosition ou Grid change dans l'éditeur
+	// Re-snap when GridPosition or Grid changes in editor
 	const FName PropertyName = PropertyChangedEvent.GetPropertyName();
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(APuzzlePlatform, GridPosition) ||
 		PropertyName == GET_MEMBER_NAME_CHECKED(APuzzlePlatform, Grid) ||
@@ -81,7 +81,7 @@ void APuzzlePlatform::PostEditChangeProperty(FPropertyChangedEvent& PropertyChan
 		SnapToGrid();
 	}
 
-	// Mettre à jour la collision
+	// Update collision
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(APuzzlePlatform, bEnableCollision))
 	{
 		if (PlatformMesh)
@@ -103,11 +103,11 @@ void APuzzlePlatform::SnapToGrid()
 {
 	if (!Grid)
 	{
-		// Pas de warning - c'est normal si Grid n'est pas encore assigné
+		// No warning - Grid might not be assigned yet
 		return;
 	}
 
-	// Positionner au SOL de la cellule (pas au centre)
+	// Position at cell FLOOR (not center)
 	const FVector WorldPos = Grid->GridToWorldFloor(GridPosition, ZOffset);
 	SetActorLocation(WorldPos);
 }

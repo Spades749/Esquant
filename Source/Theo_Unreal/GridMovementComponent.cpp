@@ -1,6 +1,6 @@
 // GridMovementComponent.cpp
-// Esquant - Deplacement sur grille avec interpolation, gravite logique,
-// rotation smooth et effet de dissolution quantique.
+// Esquant - Grid movement with interpolation, logical gravity,
+// smooth rotation and quantum dissolve effect.
 
 #include "GridMovementComponent.h"
 #include "PuzzleGrid.h"
@@ -32,7 +32,7 @@ void UGridMovementComponent::Initialize(APuzzleGrid* InGrid, FIntPoint StartPosi
 	MoveAlpha = 0.0f;
 	GridMoveSpeed = 0.0f;
 
-	// Trouver et initialiser le DissolveEffectComponent (optionnel)
+	// Find and initialize the DissolveEffectComponent (optional)
 	DissolveEffect = GetOwner()->FindComponentByClass<UDissolveEffectComponent>();
 	if (DissolveEffect)
 	{
@@ -76,7 +76,7 @@ bool UGridMovementComponent::MoveInDirection(EPuzzleAction Direction)
 	MoveEndLocation = Grid->GridToWorld(TargetPos);
 	MoveAlpha = 0.0f;
 
-	// Mettre a jour la rotation cible
+	// Update target rotation
 	TargetRotation = GetRotationForDirection(Direction);
 	if (!bEnableSmoothRotation)
 	{
@@ -126,7 +126,7 @@ void UGridMovementComponent::TeleportToPosition(FIntPoint NewPosition)
 		SetMoveState(EPlayerMoveState::Idle);
 		GridMoveSpeed = 0.0f;
 
-		// Reset la dissolution en cas de teleportation pendant un mouvement
+		// Reset dissolve in case of teleport during movement
 		if (DissolveEffect)
 		{
 			DissolveEffect->ResetDissolve();
@@ -239,8 +239,8 @@ void UGridMovementComponent::SetMoveState(EPlayerMoveState NewState)
 
 FRotator UGridMovementComponent::GetRotationForDirection(EPuzzleAction Direction) const
 {
-	// Convention side-view : droite = Yaw 0, gauche = Yaw 180
-	// Up/Down ne changent pas le Yaw (on garde la derniere direction)
+	// Side-view convention: right = Yaw 0, left = Yaw 180
+	// Up/Down don't change Yaw (keep last direction)
 	switch (Direction)
 	{
 	case EPuzzleAction::MoveRight:
@@ -261,10 +261,10 @@ void UGridMovementComponent::UpdateRotation(float DeltaTime)
 
 	const FRotator CurrentRot = Owner->GetActorRotation();
 
-	// Si deja a la rotation cible, ne rien faire
+	// Already at target rotation, skip
 	if (CurrentRot.Equals(TargetRotation, 0.5f)) return;
 
-	// RInterpTo gere le shortest path automatiquement
+	// RInterpTo handles shortest path automatically
 	const FRotator NewRot = FMath::RInterpTo(
 		CurrentRot,
 		TargetRotation,
@@ -304,10 +304,10 @@ void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// Toujours mettre a jour la rotation (meme en Idle, pour finir une rotation en cours)
+	// Always update rotation (even in Idle, to finish an ongoing rotation)
 	UpdateRotation(DeltaTime);
 
-	// Interpolation de la chute
+	// Fall interpolation
 	if (MoveState == EPlayerMoveState::Falling)
 	{
 		const float FallDistanceCells = FMath::Abs((MoveEndLocation - MoveStartLocation).Z) / FMath::Max(Grid ? Grid->GetCellSize() : 200.0f, 1.0f);
@@ -322,7 +322,7 @@ void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		return;
 	}
 
-	// Interpolation du mouvement normal
+	// Normal movement interpolation
 	if (MoveState != EPlayerMoveState::Moving) return;
 
 	MoveAlpha += DeltaTime / FMath::Max(MoveTime, 0.01f);
@@ -335,13 +335,13 @@ void UGridMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const FVector NewLocation = FMath::Lerp(MoveStartLocation, MoveEndLocation, CurvedAlpha);
 	GetOwner()->SetActorLocation(NewLocation);
 
-	// Mettre a jour l'effet de dissolution
+	// Update dissolve effect
 	if (DissolveEffect)
 	{
 		DissolveEffect->UpdateDissolve(MoveAlpha);
 	}
 
-	// Calculer la vitesse pour l'ABP
+	// Calculate speed for ABP
 	GridMoveSpeed = FVector::Dist(MoveStartLocation, MoveEndLocation) / FMath::Max(MoveTime, 0.01f);
 }
 
@@ -353,7 +353,7 @@ void UGridMovementComponent::FinishMove()
 	MoveAlpha = 0.0f;
 	GridMoveSpeed = 0.0f;
 
-	// Reset la dissolution
+	// Reset dissolve
 	if (DissolveEffect)
 	{
 		DissolveEffect->ResetDissolve();
@@ -362,7 +362,7 @@ void UGridMovementComponent::FinishMove()
 	const EPuzzleAction CompletedAction = CurrentMoveAction;
 	CurrentMoveAction = EPuzzleAction::None;
 
-	// Verifier la gravite AVANT de passer en Idle
+	// Check gravity BEFORE going Idle
 	if (bDetectFalling && CheckAndApplyGravity())
 	{
 		CurrentMoveAction = CompletedAction;

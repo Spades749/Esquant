@@ -1,5 +1,5 @@
 // Ladder.cpp
-// Esquant - Implémentation de l'échelle.
+// Esquant - Ladder implementation.
 
 #include "Ladder.h"
 #include "PuzzleGrid.h"
