@@ -1,4 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// RecordingComponent.h
+// Esquant - Records player state snapshots for time-delayed clone replay (TPS mode).
 
 #pragma once
 
@@ -6,45 +7,34 @@
 #include "Components/ActorComponent.h"
 #include "RecordingComponent.generated.h"
 
-/**
- * Structure pour enregistrer l'état du joueur à un instant T
- */
+/** Player state captured at a single point in time */
 USTRUCT(BlueprintType)
 struct FPlayerSnapshot
 {
 	GENERATED_BODY()
 
 	UPROPERTY()
-	float TimeStamp;
+	float TimeStamp = 0.f;
 
 	UPROPERTY()
-	FVector Location;
+	FVector Location = FVector::ZeroVector;
 
 	UPROPERTY()
-	FRotator Rotation;
+	FRotator Rotation = FRotator::ZeroRotator;
 
 	UPROPERTY()
-	FVector Velocity;
+	FVector Velocity = FVector::ZeroVector;
 
 	UPROPERTY()
-	bool bWasInteracting;
+	bool bWasInteracting = false;
 
 	UPROPERTY()
-	AActor* InteractedActor;
-
-	FPlayerSnapshot()
-		: TimeStamp(0.f)
-		, Location(FVector::ZeroVector)
-		, Rotation(FRotator::ZeroRotator)
-		, Velocity(FVector::ZeroVector)
-		, bWasInteracting(false)
-		, InteractedActor(nullptr)
-	{
-	}
+	AActor* InteractedActor = nullptr;
 };
 
 /**
- * Component qui enregistre toutes les actions du joueur pour les rejouer plus tard
+ * Records periodic snapshots of the owning actor for time-based replay.
+ * Used by CloneActor to replay the player's movement with a delay.
  */
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class THEO_UNREAL_API URecordingComponent : public UActorComponent
@@ -56,55 +46,43 @@ public:
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
-	// Enregistre une interaction
+	/** Records an interaction event for the current frame */
 	UFUNCTION(BlueprintCallable, Category = "Recording")
 	void RecordInteraction(AActor* InteractedActor);
 
-	// Récupère un snapshot à un temps donné (avec interpolation)
+	/** Returns an interpolated snapshot at the given time */
 	UFUNCTION(BlueprintCallable, Category = "Recording")
 	bool GetSnapshotAtTime(float Time, FPlayerSnapshot& OutSnapshot);
 
-	// Active/Désactive l'enregistrement
 	UFUNCTION(BlueprintCallable, Category = "Recording")
 	void SetRecording(bool bEnabled);
 
-	// Efface tous les enregistrements
 	UFUNCTION(BlueprintCallable, Category = "Recording")
 	void ClearRecording();
 
-	// Récupère le temps total enregistré
 	UFUNCTION(BlueprintCallable, Category = "Recording")
 	float GetRecordingDuration() const;
 
-	// Accesseur pour les snapshots (utilisé par le clone)
 	const TArray<FPlayerSnapshot>& GetSnapshots() const { return Snapshots; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Recording")
 	bool bIsRecording = true;
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
-	// Tableau de tous les snapshots enregistrés
 	UPROPERTY()
 	TArray<FPlayerSnapshot> Snapshots;
 
-	// Fréquence d'enregistrement (en secondes)
 	UPROPERTY(EditAnywhere, Category = "Recording", meta = (ClampMin = "0.01", ClampMax = "0.5"))
-	float RecordingFrequency = 0.05f; // 20 fois par seconde
+	float RecordingFrequency = 0.05f;
 
-	// Timer pour l'enregistrement
 	float TimeSinceLastRecord = 0.f;
-
-	// Est-ce qu'on enregistre actuellement ?
-
-	// Temps de jeu au début de l'enregistrement
 	float RecordingStartTime = 0.f;
 
-	// Enregistre un snapshot du joueur
 	void RecordSnapshot();
 
-	// Référence au dernier acteur avec lequel on a interagi
 	UPROPERTY()
 	AActor* LastInteractedActor = nullptr;
 

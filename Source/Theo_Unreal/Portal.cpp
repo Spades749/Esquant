@@ -1,6 +1,6 @@
 // Portal.cpp
-// Esquant - Implémentation du portail de téléportation.
-// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
+// Esquant - Teleportation portal implementation.
+// Auto-snap via OnConstruction (editor) and BeginPlay (runtime).
 
 #include "Portal.h"
 #include "PuzzleGrid.h"
@@ -30,7 +30,7 @@ void APortal::BeginPlay()
 
 	bIsActive = bStartActive;
 
-	// Validation du jumelage
+	// Validate pairing
 	if (!PairedPortal)
 	{
 		UE_LOG(LogPuzzle, Error, TEXT("Portal [%s] at (%d,%d): No paired portal assigned!"),
@@ -107,7 +107,7 @@ FIntPoint APortal::TeleportActor(AActor* Traveler)
 		return GridPosition;
 	}
 
-	// Guard anti-récursion
+	// Anti-recursion guard
 	bIsTeleporting = true;
 	PairedPortal->bIsTeleporting = true;
 
@@ -125,10 +125,10 @@ FIntPoint APortal::TeleportActor(AActor* Traveler)
 	OnTeleport.Broadcast(this, Traveler);
 	PairedPortal->OnTeleport.Broadcast(PairedPortal, Traveler);
 
-	// Désactiver la paire après utilisation
+	// Deactivate pair after use
 	DeactivatePair();
 
-	// Relâcher le guard
+	// Release guard
 	bIsTeleporting = false;
 	PairedPortal->bIsTeleporting = false;
 
@@ -200,7 +200,7 @@ void APortal::NotifyTeleportFeedback(AActor* Traveler)
 
 void APortal::OnTriggered_Implementation(bool bActivated, AActor* TriggerInstigator)
 {
-	// Plaque rouge (OneShot) → réactive la paire
+	// Red plate (OneShot) -> reactivates the pair
 	if (bActivated)
 	{
 		ReactivatePair();

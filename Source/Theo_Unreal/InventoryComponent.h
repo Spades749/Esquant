@@ -1,4 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// InventoryComponent.h
+// Esquant - Simple inventory system using item data structs.
 
 #pragma once
 
@@ -18,34 +19,24 @@ struct FInventoryItemData
 	FString ItemName;	
 };
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class THEO_UNREAL_API UInventoryComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
 public:	
-	// Sets default values for this component's properties
 	UInventoryComponent();
 
-	UFUNCTION(BlueprintCallable)
-	void AddItem (FInventoryItemData item);
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void AddItem(FInventoryItemData Item);
 	
-	UFUNCTION(BlueprintCallable)
-	void RemoveItem (FName itemID);
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void RemoveItem(FName ItemID);
 	
-	UFUNCTION(BlueprintCallable)
-	bool HasItem (FName itemID);
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool HasItem(FName ItemID) const;
 	
 protected:
-	// Called when the game starts
-	virtual void BeginPlay() override;
-	
-	UPROPERTY(BlueprintReadWrite, Category = "ItemInventory")
+	UPROPERTY(BlueprintReadWrite, Category = "Inventory")
 	TArray<FInventoryItemData> Items;
-
-public:	
-	// Called every frame
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-
-		
 };

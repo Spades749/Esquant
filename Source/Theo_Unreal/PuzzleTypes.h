@@ -1,6 +1,6 @@
 // PuzzleTypes.h
-// Esquant - Types partagés pour le système de puzzle.
-// Structs et enums utilisés par la grille, les plaques, portails et la rétro-cohérence.
+// Esquant - Shared types for the puzzle system.
+// Structs and enums used by the grid, plates, portals and retro-coherence.
 
 #pragma once
 
@@ -26,7 +26,7 @@ class APuzzleCamera;
 // Enums
 // ─────────────────────────────────────────────
 
-/** Direction de déplacement sur la grille */
+/** Grid movement direction */
 UENUM(BlueprintType)
 enum class EPuzzleAction : uint8
 {
@@ -39,7 +39,7 @@ enum class EPuzzleAction : uint8
 	Wait       UMETA(DisplayName = "Wait")
 };
 
-/** État du puzzle room */
+/** Puzzle room state */
 UENUM(BlueprintType)
 enum class EPuzzlePhase : uint8
 {
@@ -51,7 +51,7 @@ enum class EPuzzlePhase : uint8
 	Dead              UMETA(DisplayName = "Dead")
 };
 
-/** État du mouvement du joueur */
+/** Player movement state */
 UENUM(BlueprintType)
 enum class EPlayerMoveState : uint8
 {
@@ -60,18 +60,18 @@ enum class EPlayerMoveState : uint8
 	Falling   UMETA(DisplayName = "Falling")
 };
 
-/** Type de plaque de pression */
+/** Pressure plate type */
 UENUM(BlueprintType)
 enum class EPlateType : uint8
 {
-	/** Plaque rouge : activation one-shot (juste passer dessus suffit) - pour réactiver les portails */
+	/** Red plate: one-shot activation (step on once) - reactivates portals */
 	OneShot    UMETA(DisplayName = "One Shot (Red)"),
 	
-	/** Plaque orange/bleue : activation hold (il faut rester dessus) - pour les ponts */
+	/** Orange/blue plate: hold activation (must stay on) - for bridges */
 	Hold       UMETA(DisplayName = "Hold (Orange/Blue)")
 };
 
-/** Couleur visuelle de la plaque (purement cosmétique) */
+/** Visual plate color (purely cosmetic) */
 UENUM(BlueprintType)
 enum class EPlateColor : uint8
 {
@@ -81,14 +81,14 @@ enum class EPlateColor : uint8
 	Green
 };
 
-/** Comportement à la fin d'un puzzle quand un suivant existe */
+/** End-of-puzzle behavior when a next puzzle exists */
 UENUM(BlueprintType)
 enum class EPuzzleTransitionMode : uint8
 {
-	/** Retour au TPS entre les puzzles (le joueur explore avant d'entrer dans la zone suivante) */
+	/** Return to TPS between puzzles (player explores before entering next zone) */
 	ReturnToTPS    UMETA(DisplayName = "Return to TPS"),
 	
-	/** Enchaînement direct vers le puzzle suivant (pas de retour au TPS) */
+	/** Direct chaining to next puzzle (no TPS return) */
 	ChainToNext    UMETA(DisplayName = "Chain to Next Puzzle")
 };
 
@@ -96,21 +96,21 @@ enum class EPuzzleTransitionMode : uint8
 // Structs
 // ─────────────────────────────────────────────
 
-/** Action enregistrée pour la rétro-cohérence */
+/** Recorded action for retro-coherence */
 USTRUCT(BlueprintType)
 struct FRecordedAction
 {
 	GENERATED_BODY()
 
-	/** Type d'action effectuée */
+	/** Performed action type */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	EPuzzleAction Action = EPuzzleAction::None;
 
-	/** Position sur la grille AVANT l'action */
+	/** Grid position BEFORE the action */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	FIntPoint FromPosition = FIntPoint::ZeroValue;
 
-	/** Position sur la grille APRÈS l'action */
+	/** Grid position AFTER the action */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	FIntPoint ToPosition = FIntPoint::ZeroValue;
 
@@ -122,17 +122,17 @@ struct FRecordedAction
 	}
 };
 
-/** Enregistrement des actions pour le clone */
+/** Clone action recording */
 USTRUCT(BlueprintType)
 struct FCloneRecording
 {
 	GENERATED_BODY()
 
-	/** Toutes les actions enregistrées */
+	/** All recorded actions */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	TArray<FRecordedAction> Actions;
 
-	/** Position de départ du joueur */
+	/** Player starting position */
 	UPROPERTY(BlueprintReadOnly, Category = "RetroCoherence")
 	FIntPoint StartPosition = FIntPoint::ZeroValue;
 
@@ -149,64 +149,64 @@ struct FCloneRecording
 };
 
 /**
- * Configuration d'une salle de puzzle individuelle.
- * Chaque entrée dans le PuzzleRoomManager représente un puzzle complet
- * avec sa propre grille, éléments, caméra et configuration.
+ * Individual puzzle room configuration.
+ * Each entry in PuzzleRoomManager represents a complete puzzle
+ * with its own grid, elements, camera and configuration.
  */
 USTRUCT(BlueprintType)
 struct FPuzzleRoomConfig
 {
 	GENERATED_BODY()
 
-	/** Nom de la salle (pour le debug et l'UI) */
+	/** Room name (for debug and UI) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	FString RoomName = TEXT("Unnamed Room");
 
-	/** Grille associée à ce puzzle */
+	/** Grid associated with this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TObjectPtr<APuzzleGrid> Grid = nullptr;
 
-	/** Plaques de pression de ce puzzle */
+	/** Pressure plates for this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TArray<TObjectPtr<APressurePlate>> PressurePlates;
 
-	/** Portails de ce puzzle */
+	/** Portals for this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TArray<TObjectPtr<APortal>> Portals;
 
-	/** Ponts de ce puzzle */
+	/** Bridges for this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TArray<TObjectPtr<ABridge>> Bridges;
 
-	/** Zones de spikes de ce puzzle */
+	/** Spike zones for this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TArray<TObjectPtr<ASpikes>> SpikeZones;
 
-	/** Sanctuaire (objectif) de ce puzzle */
+	/** Sanctuary (objective) for this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TObjectPtr<ASanctuary> Sanctuary = nullptr;
 
-	/** Position de spawn du joueur sur la grille */
+	/** Player spawn position on the grid */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	FIntPoint PlayerSpawnPosition = FIntPoint(0, 0);
 
-	/** Nombre de steps avant l'apparition du clone */
+	/** Steps before clone spawn */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config", meta = (ClampMin = "1"))
 	int32 StepsBeforeClone = 10;
 
-	/** Caméra du puzzle (optionnel — si nullptr, pas de transition caméra) */
+	/** Puzzle camera (optional - if nullptr, no camera transition) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	TObjectPtr<APuzzleCamera> PuzzleCamera = nullptr;
 
-	/** Durée de la transition caméra */
+	/** Camera transition duration */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	float CameraTransitionDuration = 1.5f;
 
-	/** Mode de transition à la fin de ce puzzle */
+	/** Transition mode at the end of this puzzle */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Room Config")
 	EPuzzleTransitionMode TransitionMode = EPuzzleTransitionMode::ReturnToTPS;
 
-	/** Vérifie si la config est valide (a au moins une grille et un sanctuaire) */
+	/** Checks if config is valid (needs at least a grid and a sanctuary) */
 	bool IsValid() const
 	{
 		return Grid != nullptr && Sanctuary != nullptr;

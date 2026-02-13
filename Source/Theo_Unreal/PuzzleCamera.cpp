@@ -1,6 +1,6 @@
 // PuzzleCamera.cpp
-// Esquant - Implémentation de la caméra side-view.
-// Utilise SetViewTargetWithBlend pour une transition smooth.
+// Esquant - Side-view camera implementation.
+// Uses SetViewTargetWithBlend for smooth transitions.
 
 #include "PuzzleCamera.h"
 #include "Camera/CameraComponent.h"
@@ -18,7 +18,7 @@ APuzzleCamera::APuzzleCamera()
 	CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("CameraComponent"));
 	CameraComponent->SetupAttachment(SceneRoot);
 	
-	// Configuration par défaut pour side-view
+	// Default config for side-view
 	CameraComponent->SetFieldOfView(60.0f);
 	CameraComponent->bUsePawnControlRotation = false;
 }
@@ -37,12 +37,12 @@ void APuzzleCamera::Tick(float DeltaTime)
 
 	if (!bIsTransitioning) return;
 
-	// Avancer l'alpha
+	// Advance alpha
 	TransitionAlpha += DeltaTime / FMath::Max(TransitionDuration, 0.01f);
 
 	if (TransitionAlpha >= 1.0f)
 	{
-		// Transition terminée
+		// Transition completed
 		TransitionAlpha = 1.0f;
 		bIsTransitioning = false;
 		SetActorTickEnabled(false);
@@ -64,11 +64,11 @@ void APuzzleCamera::TransitionToThisCamera(APlayerController* PC, float Duration
 		return;
 	}
 
-	// Sauvegarder la cible de vue actuelle pour le retour
+	// Save current view target for return
 	OriginalViewTarget = PC->GetViewTarget();
 	CachedPlayerController = PC;
 
-	// Utiliser SetViewTargetWithBlend d'Unreal (gère tout automatiquement)
+	// Use Unreal's SetViewTargetWithBlend (handles everything automatically)
 	FViewTargetTransitionParams TransitionParams;
 	TransitionParams.BlendTime = Duration;
 	TransitionParams.BlendFunction = EViewTargetBlendFunction::VTBlend_EaseInOut;
@@ -105,7 +105,7 @@ void APuzzleCamera::TransitionBackToPlayer(APlayerController* PC, float Duration
 	AActor* TargetActor = OriginalViewTarget;
 	if (!TargetActor)
 	{
-		// Fallback : utiliser le Pawn du joueur
+		// Fallback: use the player's Pawn
 		TargetActor = PC->GetPawn();
 	}
 

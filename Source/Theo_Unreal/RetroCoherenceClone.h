@@ -1,8 +1,8 @@
 // RetroCoherenceClone.h
-// Esquant - Clone de retro-coherence.
-// Rejoue les actions enregistrees du joueur UNE SEULE FOIS.
-// Supporte le mouvement instantane ET anime (lerp).
-// Apres avoir rejoue toutes ses actions, le clone s'arrete.
+// Esquant - Retro-coherence clone.
+// Replays the player's recorded actions ONCE.
+// Supports both instant and animated (lerp) movement.
+// After replaying all actions, the clone stops.
 
 #pragma once
 

@@ -1,19 +1,19 @@
 // PuzzleRoomManager.cpp
-// Esquant - Orchestrateur multi-puzzle de rétro-cohérence.
+// Esquant - Multi-puzzle retro-coherence orchestrator.
 //
-// Séquence de vie d'un puzzle :
-// 1. RegisterPlayer() — une seule fois au BeginPlay du BP
-// 2. BeginPuzzle(Index) — déclenché par PuzzleTriggerZone
-//    a. Swap inputs (TPS → Puzzle)
-//    b. Transition caméra (si configurée)
-//    c. StartPuzzleImmediate() — init grille, spawn joueur, recording
-// 3. ProcessStepResult() à chaque step :
-//    a. Déplacer le clone
-//    b. Portails simultanés joueur/clone
-//    c. Spikes, plaques, collision, victoire
-// 4. HandlePuzzleCompleted() ou EndPuzzle()
-//    a. Transition caméra retour (si applicable)
-//    b. Swap inputs (Puzzle → TPS)
+// Puzzle lifecycle:
+// 1. RegisterPlayer() - once at BP BeginPlay
+// 2. BeginPuzzle(Index) - triggered by PuzzleTriggerZone
+//    a. Swap inputs (TPS -> Puzzle)
+//    b. Camera transition (if configured)
+//    c. StartPuzzleImmediate() - init grid, spawn player, recording
+// 3. ProcessStepResult() at each step:
+//    a. Move the clone
+//    b. Simultaneous player/clone portals
+//    c. Spikes, plates, collision, win check
+// 4. HandlePuzzleCompleted() or EndPuzzle()
+//    a. Return camera transition (if applicable)
+//    b. Swap inputs (Puzzle -> TPS)
 
 #include "PuzzleRoomManager.h"
 #include "PuzzleGrid.h"
@@ -42,7 +42,7 @@ void APuzzleRoomManager::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Validation des configs au démarrage
+	// Validate configs at startup
 	for (int32 i = 0; i < PuzzleRooms.Num(); i++)
 	{
 		const FPuzzleRoomConfig& Config = PuzzleRooms[i];
@@ -79,7 +79,7 @@ void APuzzleRoomManager::RegisterPlayer(UGridMovementComponent* InPlayerMovement
 
 void APuzzleRoomManager::BeginPuzzle(int32 PuzzleIndex)
 {
-	// Vérifications
+	// Validations
 	if (CurrentPhase != EPuzzlePhase::Idle)
 	{
 		UE_LOG(LogPuzzle, Warning, TEXT("PuzzleRoomManager: BeginPuzzle(%d) called but already in phase %d"),
@@ -107,21 +107,21 @@ void APuzzleRoomManager::BeginPuzzle(int32 PuzzleIndex)
 		return;
 	}
 
-	// Activer le puzzle
+	// Activate puzzle
 	CurrentPuzzleIndex = PuzzleIndex;
 
 	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: === BEGIN PUZZLE [%d] '%s' ==="), PuzzleIndex, *Config.RoomName);
 
-	// Swap les inputs : TPS → Puzzle
+	// Swap inputs: TPS -> Puzzle
 	ActivatePuzzleInputs();
 
-	// Bind les events des spikes de ce puzzle
+	// Bind spike events for this puzzle
 	BindSpikeEvents();
 
-	// Setup le RetroCoherence pour cette room
+	// Setup RetroCoherence for this room
 	RetroCoherence->SetMaxRecordedActions(Config.StepsBeforeClone);
 
-	// Bind la caméra si configurée
+	// Bind camera if configured
 	UnbindCurrentCamera();
 	CurrentPuzzleCamera = Config.PuzzleCamera;
 
@@ -133,7 +133,7 @@ void APuzzleRoomManager::BeginPuzzle(int32 PuzzleIndex)
 	}
 	else
 	{
-		// Pas de caméra → démarrage immédiat
+		// No camera -> immediate start
 		StartPuzzleImmediate();
 	}
 
@@ -178,14 +178,14 @@ void APuzzleRoomManager::EndPuzzle()
 	if (RetroCoherence) { RetroCoherence->ClearRecording(); }
 	PreviousPositions.Empty();
 
-	// Unbind spikes de ce puzzle
+	// Unbind spike events for this puzzle
 	UnbindSpikeEvents();
 
 	// Events
 	OnPuzzleEnded.Broadcast(EndedIndex);
 	BP_OnExitPuzzleMode(EndedIndex);
 
-	// Transition caméra retour
+	// Return camera transition
 	if (CurrentPuzzleCamera)
 	{
 		CurrentPhase = EPuzzlePhase::TransitioningOut;
@@ -193,7 +193,7 @@ void APuzzleRoomManager::EndPuzzle()
 	}
 	else
 	{
-		// Pas de caméra → retour immédiat au TPS
+		// No camera -> immediate TPS return
 		CurrentPhase = EPuzzlePhase::Idle;
 		CurrentPuzzleIndex = -1;
 		DeactivatePuzzleInputs();
@@ -250,7 +250,7 @@ void APuzzleRoomManager::OnPlayerDeath()
 	OnPlayerDied.Broadcast();
 	BP_OnPlayerDied();
 
-	// Auto-reset après un délai
+	// Auto-reset after delay
 	FTimerHandle TimerHandle;
 	GetWorld()->GetTimerManager().SetTimer(TimerHandle, [this]()
 	{
@@ -306,7 +306,7 @@ void APuzzleRoomManager::ProcessStepResult()
 
 	const FIntPoint PrevPlayerPos = PreviousPositions.FindOrAdd(PlayerMovement->GetOwner());
 
-	// ─── 1. Déplacer le clone (avant les portails) ───────
+	// ─── 1. Move clone (before portals) ───────────
 	FIntPoint ClonePrevPos = FIntPoint(-999, -999);
 	if (ActiveClone && !ActiveClone->HasFinishedAllActions())
 	{
@@ -314,10 +314,10 @@ void APuzzleRoomManager::ProcessStepResult()
 		MoveCloneStep();
 	}
 
-	// ─── 2. Portails SIMULTANÉS (joueur ET clone) ─────────
+	// ─── 2. SIMULTANEOUS portals (player AND clone) ─
 	ProcessPortalsSimultaneous();
 
-	// ─── 3. Spikes check (après portails + gravité) ───────
+	// ─── 3. Spikes check (after portals + gravity) ──
 	if (Config->Grid && Config->Grid->HasSpikesAt(PlayerMovement->GetGridPosition()))
 	{
 		UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Player landed on spikes at (%d,%d)!"),
@@ -326,7 +326,7 @@ void APuzzleRoomManager::ProcessStepResult()
 		return;
 	}
 
-	// ─── 4. Plaques de pression ───────────────────────────
+	// ─── 4. Pressure plates ──────────────────────────
 	UpdatePressurePlatesForActor(PlayerMovement->GetOwner(), PlayerMovement->GetGridPosition(), PrevPlayerPos);
 	PreviousPositions.FindOrAdd(PlayerMovement->GetOwner()) = PlayerMovement->GetGridPosition();
 
@@ -337,10 +337,10 @@ void APuzzleRoomManager::ProcessStepResult()
 		PreviousPositions.FindOrAdd(ActiveClone) = CloneFinalPos;
 	}
 
-	// ─── 5. Collision avec clone ──────────────────────────
+	// ─── 5. Clone collision ──────────────────────────
 	CheckCloneCollision();
 
-	// ─── 6. Victoire ? ────────────────────────────────────
+	// ─── 6. Win check ────────────────────────────────
 	if (CheckWinCondition())
 	{
 		CurrentPhase = EPuzzlePhase::Completed;
@@ -348,16 +348,16 @@ void APuzzleRoomManager::ProcessStepResult()
 		BP_OnPuzzleCompleted();
 		UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: PUZZLE [%d] COMPLETED!"), CurrentPuzzleIndex);
 
-		// Gère la transition (enchaînement ou retour TPS)
+		// Handle transition (chain or TPS return)
 		HandlePuzzleCompleted();
 		return;
 	}
 
-	// ─── 7. Avancer le step ───────────────────────────────
+	// ─── 7. Advance step ─────────────────────────────
 	CurrentStep++;
 	OnStepChanged.Broadcast(CurrentStep);
 
-	// ─── 8. Spawn clone si nécessaire ─────────────────────
+	// ─── 8. Spawn clone if needed ────────────────────
 	TrySpawnClone();
 
 	UE_LOG(LogPuzzle, Verbose, TEXT("PuzzleRoomManager: Step %d completed"), CurrentStep);
@@ -370,26 +370,26 @@ void APuzzleRoomManager::HandlePuzzleCompleted()
 
 	if (Config->TransitionMode == EPuzzleTransitionMode::ChainToNext && HasNextPuzzle())
 	{
-		// Enchaînement direct : cleanup du puzzle actuel puis lancement du suivant
+		// Direct chaining: cleanup current puzzle then launch next
 		const int32 NextIndex = CurrentPuzzleIndex + 1;
 
 		UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Chaining to next puzzle [%d]"), NextIndex);
 
-		// Cleanup partiel (garder les inputs puzzle actifs)
+		// Partial cleanup (keep puzzle inputs active)
 		DestroyClone();
 		if (RetroCoherence) { RetroCoherence->ClearRecording(); }
 		PreviousPositions.Empty();
 		UnbindSpikeEvents();
 		UnbindCurrentCamera();
 
-		// Lancer le suivant
+		// Launch next
 		CurrentPhase = EPuzzlePhase::Idle;
 		CurrentPuzzleIndex = -1;
 		BeginPuzzle(NextIndex);
 	}
 	else
 	{
-		// Retour au TPS
+		// Return to TPS
 		EndPuzzle();
 	}
 }
@@ -421,13 +421,13 @@ void APuzzleRoomManager::ProcessPortalsSimultaneous()
 	const FIntPoint ClonePos = ActiveClone->GetGridPosition();
 	APortal* ClonePortal = FindActivePortalAtPosition(ClonePos);
 
-	// Même case → collision, pas de téléportation
+	// Same cell -> collision, no teleportation
 	if (PlayerPos == ClonePos)
 	{
 		return;
 	}
 
-	// Swap : joueur sur portail A, clone sur portail B, A↔B jumelés
+	// Swap: player on portal A, clone on portal B, A<->B paired
 	if (PlayerPortal && ClonePortal
 		&& PlayerPortal->PairedPortal == ClonePortal
 		&& ClonePortal->PairedPortal == PlayerPortal)
@@ -466,7 +466,7 @@ void APuzzleRoomManager::ProcessPortalsSimultaneous()
 		return;
 	}
 
-	// Cas standard : traitement indépendant
+	// Standard case: independent processing
 	if (PlayerPortal)
 	{
 		const FIntPoint Dest = PlayerPortal->TeleportActor(PlayerMovement->GetOwner());
@@ -631,7 +631,7 @@ void APuzzleRoomManager::MoveCloneStep()
 	ActiveClone->ExecuteAction(CloneAction, CloneDestination);
 	CloneStep++;
 
-	// Broadcast pour l'UI du bandeau d'actions
+	// Broadcast for UI du bandeau d'actions
 	OnCloneStepAdvanced.Broadcast(CloneStep - 1, CloneAction);
 
 	UE_LOG(LogPuzzle, Verbose, TEXT("PuzzleRoomManager: Clone executed step %d -> (%d,%d)"),
@@ -710,14 +710,14 @@ void APuzzleRoomManager::ActivatePuzzleInputs()
 	UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
 	if (!Subsystem) return;
 
-	// Retirer le mapping TPS
+	// Remove TPS mapping
 	if (TPSMappingContext)
 	{
 		Subsystem->RemoveMappingContext(TPSMappingContext);
 		UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Removed TPS MappingContext"));
 	}
 
-	// Ajouter le mapping Puzzle
+	// Add Puzzle mapping
 	if (PuzzleMappingContext)
 	{
 		Subsystem->AddMappingContext(PuzzleMappingContext, PuzzleMappingPriority);
@@ -733,14 +733,14 @@ void APuzzleRoomManager::DeactivatePuzzleInputs()
 	UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
 	if (!Subsystem) return;
 
-	// Retirer le mapping Puzzle
+	// Remove Puzzle mapping
 	if (PuzzleMappingContext)
 	{
 		Subsystem->RemoveMappingContext(PuzzleMappingContext);
 		UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Removed Puzzle MappingContext"));
 	}
 
-	// Remettre le mapping TPS
+	// Restore TPS mapping
 	if (TPSMappingContext)
 	{
 		Subsystem->AddMappingContext(TPSMappingContext, TPSMappingPriority);
@@ -798,6 +798,15 @@ void APuzzleRoomManager::BindSpikeEvents()
 			Spike->OnActorKilled.AddDynamic(this, &APuzzleRoomManager::OnSpikeKilledActor);
 		}
 	}
+
+	// Bind bridge deactivation events for gravity recheck
+	for (ABridge* Bridge : Config->Bridges)
+	{
+		if (IsValid(Bridge))
+		{
+			Bridge->OnBridgeDeactivatedAtPosition.AddDynamic(this, &APuzzleRoomManager::OnBridgeDeactivated);
+		}
+	}
 }
 
 void APuzzleRoomManager::UnbindSpikeEvents()
@@ -812,6 +821,15 @@ void APuzzleRoomManager::UnbindSpikeEvents()
 			Spike->OnActorKilled.RemoveDynamic(this, &APuzzleRoomManager::OnSpikeKilledActor);
 		}
 	}
+
+	// Unbind bridge deactivation events
+	for (ABridge* Bridge : Config->Bridges)
+	{
+		if (IsValid(Bridge))
+		{
+			Bridge->OnBridgeDeactivatedAtPosition.RemoveDynamic(this, &APuzzleRoomManager::OnBridgeDeactivated);
+		}
+	}
 }
 
 void APuzzleRoomManager::OnSpikeKilledActor(ASpikes* Spike, AActor* Victim)
@@ -819,5 +837,39 @@ void APuzzleRoomManager::OnSpikeKilledActor(ASpikes* Spike, AActor* Victim)
 	if (PlayerMovement && Victim == PlayerMovement->GetOwner())
 	{
 		OnPlayerDeath();
+	}
+}
+
+void APuzzleRoomManager::OnBridgeDeactivated(ABridge* Bridge, FIntPoint Position)
+{
+	if (CurrentPhase != EPuzzlePhase::Playing) return;
+
+	UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Bridge deactivated at (%d,%d) - rechecking gravity"),
+		Position.X, Position.Y);
+
+	// Recheck gravity for the player if they are on this cell
+	if (PlayerMovement && PlayerMovement->CanAcceptInput()
+		&& PlayerMovement->GetGridPosition() == Position)
+	{
+		if (PlayerMovement->CheckAndApplyGravity())
+		{
+			UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Player falling from deactivated bridge at (%d,%d)"),
+				Position.X, Position.Y);
+		}
+	}
+
+	// Recheck gravity for the clone if it is on this cell
+	if (ActiveClone && ActiveClone->GridMovement
+		&& ActiveClone->GridMovement->CanAcceptInput()
+		&& ActiveClone->GetGridPosition() == Position)
+	{
+		if (ActiveClone->GridMovement->CheckAndApplyGravity())
+		{
+			// Instant teleport to landing position for clone
+			ActiveClone->GridMovement->TeleportToPosition(ActiveClone->GridMovement->GetGridPosition());
+
+			UE_LOG(LogPuzzle, Log, TEXT("PuzzleRoomManager: Clone falling from deactivated bridge at (%d,%d)"),
+				Position.X, Position.Y);
+		}
 	}
 }

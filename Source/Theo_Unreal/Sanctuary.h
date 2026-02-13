@@ -1,7 +1,7 @@
 // Sanctuary.h
-// Esquant - Sanctuaire de fin de puzzle.
-// Auto-snap sur la grille via OnConstruction + BeginPlay.
-// Le joueur doit atteindre cette position pour compléter le puzzle.
+// Esquant - End-of-puzzle sanctuary.
+// Auto-snaps to grid via OnConstruction + BeginPlay.
+// The player must reach this position to complete the puzzle.
 
 #pragma once
 
@@ -32,19 +32,19 @@ protected:
 public:
 	// ─── API ──────────────────────────────────────
 	
-	/** Snap le sanctuaire sur la grille */
+	/** Snaps the sanctuary to the grid */
 	UFUNCTION(BlueprintCallable, Category = "Sanctuary")
 	void SnapToGrid();
 
-	/** Appelé quand le joueur atteint le sanctuaire */
+	/** Called when the player reaches the sanctuary */
 	UFUNCTION(BlueprintCallable, Category = "Sanctuary")
 	void OnPlayerReached(AActor* Player);
 
-	/** Retourne la position grille */
+	/** Returns grid position */
 	UFUNCTION(BlueprintPure, Category = "Sanctuary")
 	FIntPoint GetGridPosition() const { return GridPosition; }
 
-	/** Vérifie si une position correspond au sanctuaire */
+	/** Checks if a position matches the sanctuary */
 	UFUNCTION(BlueprintPure, Category = "Sanctuary")
 	bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
 
@@ -70,15 +70,15 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 
-	/** Référence à la grille de puzzle (OBLIGATOIRE) */
+	/** Reference to the puzzle grid (REQUIRED) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sanctuary|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** Position sur la grille (X, Y) */
+	/** Grid position (X, Y) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sanctuary|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Décalage vertical */
+	/** Vertical offset */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Sanctuary|Config")
 	float ZOffset = 0.0f;
 };

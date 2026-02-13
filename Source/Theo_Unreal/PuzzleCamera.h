@@ -1,6 +1,6 @@
 // PuzzleCamera.h
-// Esquant - Caméra fixe pour le mode side-view puzzle.
-// Gère la transition smooth depuis la caméra du joueur.
+// Esquant - Fixed camera for side-view puzzle mode.
+// Handles smooth transition from the player camera.
 
 #pragma once
 
@@ -28,15 +28,15 @@ protected:
 public:
 	// ─── API ──────────────────────────────────────
 	
-	/** Démarre la transition vers cette caméra */
+	/** Starts the transition to this camera */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Camera")
 	void TransitionToThisCamera(APlayerController* PC, float Duration = 1.0f);
 
-	/** Retourne à la caméra du joueur */
+	/** Returns to the player's camera */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Camera")
 	void TransitionBackToPlayer(APlayerController* PC, float Duration = 1.0f);
 
-	/** Coupe directement vers cette caméra (pas de transition) */
+	/** Cuts directly to this camera (no transition) */
 	UFUNCTION(BlueprintCallable, Category = "Puzzle Camera")
 	void CutToThisCamera(APlayerController* PC);
 
@@ -65,11 +65,11 @@ protected:
 
 	// ─── Config ───────────────────────────────────
 	
-	/** Durée par défaut de la transition */
+	/** Default transition duration */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Camera|Config")
 	float DefaultTransitionDuration = 1.5f;
 
-	/** Courbe d'interpolation pour la transition (optionnel) */
+	/** Interpolation curve for transition (optional) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Puzzle Camera|Config")
 	TObjectPtr<UCurveFloat> TransitionCurve;
 
@@ -93,7 +93,7 @@ private:
 	FVector EndLocation;
 	FRotator EndRotation;
 	
-	// Référence à la caméra d'origine du joueur pour le retour
+	// Reference to original player camera for return transition
 	UPROPERTY()
 	TObjectPtr<AActor> OriginalViewTarget;
 };

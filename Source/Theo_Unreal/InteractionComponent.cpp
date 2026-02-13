@@ -1,27 +1,13 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// InteractionComponent.cpp
+// Esquant - Line-trace interaction with cooldown.
 
 #include "InteractionComponent.h"
 #include "InteractableInterface.h"
 #include "RecordingComponent.h"
 
-// Sets default values for this component's properties
 UInteractionComponent::UInteractionComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
-}
-
-
-// Called every frame
-void UInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
-{
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
-	// ...
+	PrimaryComponentTick.bCanEverTick = false;
 }
 
 void UInteractionComponent::TryInteract()
@@ -32,8 +18,8 @@ void UInteractionComponent::TryInteract()
 	AActor* Owner = GetOwner();
 	if (!Owner) return;
 	
-	FVector Start = Owner->GetActorLocation();
-	FVector End = Start + Owner->GetActorForwardVector() * InteractionRange;
+	const FVector Start = Owner->GetActorLocation();
+	const FVector End = Start + Owner->GetActorForwardVector() * InteractionRange;
 	
 	FHitResult Hit;
 	FCollisionQueryParams Params;
@@ -41,13 +27,11 @@ void UInteractionComponent::TryInteract()
 	
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
-		if (Hit.GetActor() &&
-			Hit.GetActor()->Implements<UInteractableInterface>())
+		if (Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
 		{
-			// NOUVEAU : Stocke l'acteur avec lequel on interagit
 			LastInteractedActor = Hit.GetActor();
 			
-			// NOUVEAU : Notifie le RecordingComponent si présent
+			// Notify RecordingComponent if present
 			if (URecordingComponent* RecordingComp = Owner->FindComponentByClass<URecordingComponent>())
 			{
 				RecordingComp->RecordInteraction(LastInteractedActor);

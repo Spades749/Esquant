@@ -1,5 +1,5 @@
 // PuzzleGrid.cpp
-// Esquant - Implémentation de la grille de puzzle.
+// Esquant - Puzzle grid implementation.
 
 #include "PuzzleGrid.h"
 #include "Ladder.h"
@@ -103,7 +103,7 @@ FIntPoint APuzzleGrid::GetLadderBottomDestination(FIntPoint FromPosition) const
 	return Current;
 }
 
-// ─── Plateformes / Gravité ───────────────────────
+// ─── Platforms / Gravity ─────────────────────────
 
 bool APuzzleGrid::HasGroundAt(FIntPoint Position) const
 {
@@ -129,23 +129,23 @@ bool APuzzleGrid::HasSpikesAt(FIntPoint Position) const
 
 FIntPoint APuzzleGrid::FindLandingPosition(FIntPoint Position) const
 {
-	// Si la case actuelle a un sol, pas de chute
+	// Current cell has ground, no fall
 	if (HasGroundAt(Position)) return Position;
 
-	// Si la case actuelle a des spikes, on atterrit dessus (et on meurt)
+	// Current cell has spikes, land here (and die)
 	if (HasSpikesAt(Position)) return Position;
 
-	// Descendre case par case
+	// Descend tile by tile
 	FIntPoint Current = Position;
 	for (int32 i = 0; i < 50; ++i)
 	{
 		Current.Y -= 1;
 		if (Current.Y < 0) return FIntPoint(-1, -1);
 
-		// Sol trouvé → atterrir ici
+		// Ground found -> land here
 		if (HasGroundAt(Current)) return Current;
 
-		// Spikes trouvés → atterrir ici (le joueur mourra via le manager)
+		// Spikes found -> land here (player dies via manager)
 		if (HasSpikesAt(Current)) return Current;
 	}
 

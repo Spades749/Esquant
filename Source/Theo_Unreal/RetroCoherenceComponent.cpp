@@ -1,5 +1,5 @@
 // RetroCoherenceComponent.cpp
-// Esquant - Implémentation du composant de rétro-cohérence.
+// Esquant - Retro-coherence component implementation.
 
 #include "RetroCoherenceComponent.h"
 
@@ -35,7 +35,7 @@ void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint From
 		return;
 	}
 
-	// Ne pas enregistrer si on a atteint le max
+	// Don't record if max reached
 	if (Recording.Actions.Num() >= MaxRecordedActions)
 	{
 		UE_LOG(LogPuzzle, Verbose, TEXT("RetroCoherence [%s]: Max actions reached (%d), ignoring"),
@@ -46,7 +46,7 @@ void URetroCoherenceComponent::RecordAction(EPuzzleAction Action, FIntPoint From
 	const int32 NewIndex = Recording.Actions.Num();
 	Recording.Actions.Add(FRecordedAction(Action, FromPosition, ToPosition));
 
-	// Broadcast pour l'UI
+	// Broadcast for UI
 	OnActionRecorded.Broadcast(Action, NewIndex);
 
 	UE_LOG(LogPuzzle, Log, TEXT("RetroCoherence [%s]: Recorded action %d/%d: %d (%d,%d) -> (%d,%d)"),

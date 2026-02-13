@@ -1,6 +1,6 @@
 // Sanctuary.cpp
-// Esquant - Implémentation du sanctuaire de fin de puzzle.
-// Auto-snap via OnConstruction (éditeur) et BeginPlay (runtime).
+// Esquant - Sanctuary implementation.
+// Auto-snap via OnConstruction (editor) and BeginPlay (runtime).
 
 #include "Sanctuary.h"
 #include "PuzzleGrid.h"

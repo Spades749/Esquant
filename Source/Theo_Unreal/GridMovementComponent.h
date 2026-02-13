@@ -1,11 +1,11 @@
 // GridMovementComponent.h
-// Esquant - Composant de deplacement sur grille.
-// Gere le mouvement case par case avec interpolation visuelle.
-// Gere les echelles (Up/Down seulement sur echelle).
-// Gere la gravite logique (detecte l'absence de sol et fait tomber).
-// Gere la rotation smooth interpolee vers la direction de deplacement.
-// Pilote l'effet de dissolution quantique pendant le mouvement.
-// S'attache au joueur ET au clone (reutilisable).
+// Esquant - Grid movement component.
+// Handles tile-by-tile movement with visual interpolation.
+// Handles ladders (Up/Down only on ladders).
+// Handles logical gravity (detects missing ground and applies fall).
+// Handles smooth rotation towards movement direction.
+// Drives the quantum dissolve effect during movement.
+// Attaches to both player and clone (reusable).
 
 #pragma once
 

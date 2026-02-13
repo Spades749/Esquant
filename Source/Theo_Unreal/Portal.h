@@ -1,8 +1,8 @@
 // Portal.h
-// Esquant - Portail de téléportation pour le puzzle.
-// Auto-snap sur la grille via OnConstruction + BeginPlay.
-// Bidirectionnel, usage unique : se désactive après une téléportation.
-// Réactivable via une plaque de pression rouge (OneShot).
+// Esquant - Teleportation portal for the puzzle.
+// Auto-snaps to grid via OnConstruction + BeginPlay.
+// Bidirectional, single-use: deactivates after teleportation.
+// Reactivatable via a red pressure plate (OneShot).
 
 #pragma once
 
@@ -36,11 +36,11 @@ protected:
 public:
 	// ─── Configuration ───────────────────────────
 
-	/** Référence à la grille de puzzle (OBLIGATOIRE) */
+	/** Reference to the puzzle grid (REQUIRED) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config", meta = (DisplayPriority = 1))
 	TObjectPtr<APuzzleGrid> Grid;
 
-	/** L'autre portail auquel celui-ci est connecté */
+	/** The paired portal this one is connected to */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Portal|Config")
 	TObjectPtr<APortal> PairedPortal;
 
@@ -48,11 +48,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config", meta = (DisplayPriority = 2))
 	FIntPoint GridPosition = FIntPoint::ZeroValue;
 
-	/** Est-ce que le portail démarre actif */
+	/** Whether the portal starts active */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config")
 	bool bStartActive = true;
 
-	/** Décalage vertical */
+	/** Vertical offset */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal|Config")
 	float ZOffset = 0.0f;
 
@@ -67,8 +67,8 @@ public:
 	// ─── API ─────────────────────────────────────
 
 	/**
-	 * Téléporter un acteur vers le portail jumelé.
-	 * Désactive la paire après téléportation.
+	 * Teleports an actor to the paired portal.
+	 * Deactivates the pair after teleportation.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Portal")
 	FIntPoint TeleportActor(AActor* Traveler);
@@ -98,8 +98,8 @@ public:
 	FORCEINLINE bool IsAtPosition(FIntPoint Position) const { return GridPosition == Position; }
 
 	/** 
-	 * Déclenche les feedbacks visuels/audio de téléportation sans désactiver le portail.
-	 * Utilisé par le PuzzleRoomManager pour les swaps simultanés joueur/clone.
+	 * Triggers teleport visual/audio feedback without deactivating the portal.
+	 * Used by PuzzleRoomManager for simultaneous player/clone swaps.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Portal")
 	void NotifyTeleportFeedback(AActor* Traveler);

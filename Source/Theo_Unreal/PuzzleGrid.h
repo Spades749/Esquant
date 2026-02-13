@@ -1,8 +1,8 @@
 // PuzzleGrid.h
-// Esquant - Grille de puzzle pour le système de déplacement case par case.
-// Gère la conversion coordonnées grille <-> monde.
-// Gère les échelles, plateformes, ponts et spikes pour la gravité logique.
-// Pour le side-view : Grid X = World X (horizontal), Grid Y = World Z (vertical).
+// Esquant - Puzzle grid for tile-based movement.
+// Handles grid <-> world coordinate conversion.
+// Manages ladders, platforms, bridges and spikes for logical gravity.
+// Side-view mapping: Grid X = World X (horizontal), Grid Y = World Z (vertical).
 
 #pragma once
 
@@ -41,7 +41,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Config")
 	TArray<TObjectPtr<ASpikes>> SpikeZones;
 
-	// ─── Utilitaires de grille ───────────────────
+	// ─── Grid Utilities ──────────────────────────
 
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	FVector GridToWorld(FIntPoint GridPos) const;
@@ -58,7 +58,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grid")
 	static FIntPoint DirectionToVector(EPuzzleAction Direction);
 
-	// ─── Échelles ────────────────────────────────
+	// ─── Ladders ─────────────────────────────────
 
 	UFUNCTION(BlueprintPure, Category = "Grid|Ladder")
 	bool HasLadderAt(FIntPoint Position) const;
@@ -69,20 +69,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Grid|Ladder")
 	FIntPoint GetLadderBottomDestination(FIntPoint FromPosition) const;
 
-	// ─── Plateformes / Gravité ───────────────────
+	// ─── Platforms / Gravity ─────────────────────
 
-	/** Vérifie s'il y a un sol à cette position (plateforme ou pont actif) */
+	/** Checks if there is ground at this position (platform or active bridge) */
 	UFUNCTION(BlueprintPure, Category = "Grid|Platform")
 	bool HasGroundAt(FIntPoint Position) const;
 
-	/** Vérifie s'il y a des spikes à cette position */
+	/** Checks if there are spikes at this position */
 	UFUNCTION(BlueprintPure, Category = "Grid|Platform")
 	bool HasSpikesAt(FIntPoint Position) const;
 
 	/**
-	 * Trouve la position d'atterrissage en dessous d'une position donnée.
-	 * Cherche un sol (plateforme/pont) OU des spikes.
-	 * @return Position d'atterrissage, ou (-1,-1) si chute infinie
+	 * Finds the landing position below a given position.
+	 * Looks for ground (platform/bridge) OR spikes.
+	 * @return Landing position, or (-1,-1) if infinite fall
 	 */
 	UFUNCTION(BlueprintPure, Category = "Grid|Platform")
 	FIntPoint FindLandingPosition(FIntPoint Position) const;

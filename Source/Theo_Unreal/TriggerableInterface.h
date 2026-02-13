@@ -1,6 +1,6 @@
 // TriggerableInterface.h
-// Esquant - Interface pour les objets déclenchables (portails, portes, passerelles...)
-// Implémentée par tout acteur devant réagir à l'activation d'une plaque de pression.
+// Esquant - Interface for triggerable objects (portals, doors, bridges...)
+// Implemented by any actor reacting to pressure plate activation.
 
 #pragma once
 
@@ -15,8 +15,8 @@ class UTriggerableInterface : public UInterface
 };
 
 /**
- * Interface pour les objets qui peuvent être déclenchés par des plaques de pression.
- * Exemples : Portails (réactivation), portes (ouverture/fermeture), passerelles.
+ * Interface for objects that can be triggered by pressure plates.
+ * Examples: Portals (reactivation), doors (open/close), bridges.
  */
 class THEO_UNREAL_API ITriggerableInterface
 {
@@ -24,9 +24,9 @@ class THEO_UNREAL_API ITriggerableInterface
 
 public:
 	/**
-	 * Appelé quand l'objet est déclenché par une plaque ou un autre activateur.
-	 * @param bActivated - true = activation, false = désactivation
-	 * @param Instigator - l'acteur responsable du déclenchement (joueur, clone...)
+	 * Called when the object is triggered by a plate or another activator.
+	 * @param bActivated - true = activation, false = deactivation
+	 * @param Instigator - the actor responsible for triggering (player, clone...)
 	 */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Triggerable")
 	void OnTriggered(bool bActivated, AActor* Instigator);
